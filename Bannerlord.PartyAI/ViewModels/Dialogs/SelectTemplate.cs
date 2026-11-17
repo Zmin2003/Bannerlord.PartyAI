@@ -31,13 +31,15 @@ internal static class SelectTemplate
         }
 
         List<InquiryElement> list = SubModule.PartySettingsManager.AllTemplates.OrderBy(t => t.Name).ToList().ConvertAll(t =>
-          new InquiryElement(t, t.Name, new CharacterImageIdentifier(CampaignUIHelper.GetCharacterCode(t.Troops.First())))
+          // Troops can be null/empty (or hold a null first entry) on an
+          // old/corrupt save; the image argument accepts null.
+          new InquiryElement(t, t.Name, t.Troops?.FirstOrDefault() is CharacterObject first ? new CharacterImageIdentifier(CampaignUIHelper.GetCharacterCode(first)) : null)
         );
 
         list.Add(new InquiryElement(null, "None", null));
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, string.Empty, list, isExitShown: true, 1, 1, GameTexts.FindText("str_done").ToString(), GameTexts.FindText("str_cancel").ToString(), delegate (List<InquiryElement> list)
         {
-            if (list.Count == 0) { return; }
+            if (list is null || list.Count == 0) { return; }
 
             settings.SetPartyTemplate((PAICustomTemplate?)list.FirstOrDefault()?.Identifier);
 

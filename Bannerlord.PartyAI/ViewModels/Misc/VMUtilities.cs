@@ -24,7 +24,11 @@ internal static class VMUtilities
         IsTroopTransferableDelegate? transferableDelegate = null,
         PartyPresentationCancelButtonDelegate? cancelDelegate = null)
     {
-        Game current = Game.Current;
+        if (Game.Current is not Game current)
+        {
+            return;
+        }
+
         PartyScreenLogic partyScreenLogic = new();
 
         leftRoster ??= TroopRoster.CreateDummyTroopRoster();
@@ -79,6 +83,11 @@ internal static class VMUtilities
 
     private static bool IsTroopTransferable(CharacterObject character, PartyScreenLogic.TroopType type, PartyScreenLogic.PartyRosterSide side, PartyBase leftOwnerParty)
     {
+        if (character is null)
+        {
+            return false;
+        }
+
         if (!character.IsHero && !character.IsNotTransferableInPartyScreen && type != PartyScreenLogic.TroopType.Prisoner)
         {
             return true;
@@ -88,6 +97,11 @@ internal static class VMUtilities
 
     internal static Tuple<bool, TextObject> IsTemplateRosterValid(TroopRoster leftMemberRoster, TroopRoster leftPrisonRoster, TroopRoster rightMemberRoster, TroopRoster rightPrisonRoster, int leftLimitNum, int rightLimitNum)
     {
+        if (rightMemberRoster is null)
+        {
+            return new Tuple<bool, TextObject>(false, new TextObject("{=PAIAAm1PQy1}Not enough troops in template."));
+        }
+
         if (rightMemberRoster.TotalManCount > 0)
         {
             return new Tuple<bool, TextObject>(true, TextObject.GetEmpty());

@@ -43,7 +43,7 @@ public class VisitSettlementBehavior : PartyOrderBehaviorBase
             return;
         }
 
-        party.Ai.SetInitiative(0f, 1f, 2f);
+        party.Ai?.SetInitiative(0f, 1f, 2f);
     }
 
     private void OnAiHourlyTick(MobileParty party, PartyThinkParams thinkParams)

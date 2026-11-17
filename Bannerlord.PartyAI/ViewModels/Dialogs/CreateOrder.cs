@@ -70,12 +70,15 @@ internal static class CreateOrder
 
     private static void CreateCallback(List<InquiryElement> list)
     {
-        if (list.Count == 0)
+        if (list is null || list.Count == 0)
         {
             return;
         }
 
-        PartyAiOrder order = (PartyAiOrder)list.First().Identifier;
+        if (list.First().Identifier is not PartyAiOrder order)
+        {
+            return;
+        }
 
         string title = new TextObject("{=PAIZScpdz8d}Select a target").ToString();
         List<InquiryElement> newList = new();
@@ -138,7 +141,7 @@ internal static class CreateOrder
             case PartyAiOrderType.DefendSettlement:
                 List<Settlement> settlements = Settlement.All.Where(s => s.IsFortification || s.IsVillage).Where(s => !FactionManager.IsAtWarAgainstFaction(Hero.MainHero.MapFaction, s.MapFaction)).ToList();
 
-                foreach (Settlement settlement in settlements.OrderByDescending(s => s.OwnerClan.Equals(_hero?.Clan)).ThenByDescending(s => s.IsTown).ThenByDescending(s => s.IsCastle).ThenBy(s => s.Name.ToString()).ToList())
+                foreach (Settlement settlement in settlements.OrderByDescending(s => s.OwnerClan?.Equals(_hero?.Clan) == true).ThenByDescending(s => s.IsTown).ThenByDescending(s => s.IsCastle).ThenBy(s => s.Name.ToString()).ToList())
                 {
                     PartyAiOrder insert = new(order.Behavior, settlement);
 
@@ -148,7 +151,7 @@ internal static class CreateOrder
             case PartyAiOrderType.PatrolAroundPoint:
                 settlements = Settlement.All.Where(s => s.IsFortification || s.IsVillage).ToList();
                 newList.Add(new(new PartyAiOrder(PartyAiOrderType.PatrolClanLands), new TextObject("{=PAIb2F6Hyfs}Patrol Clan Territory").ToString(), new BannerImageIdentifier(_hero?.ClanBanner, false)));
-                foreach (Settlement settlement in settlements.OrderByDescending(s => s.OwnerClan.Equals(_hero?.Clan)).ThenByDescending(s => s.IsTown).ThenByDescending(s => s.IsCastle).ThenBy(s => s.Name.ToString()).ToList())
+                foreach (Settlement settlement in settlements.OrderByDescending(s => s.OwnerClan?.Equals(_hero?.Clan) == true).ThenByDescending(s => s.IsTown).ThenByDescending(s => s.IsCastle).ThenBy(s => s.Name.ToString()).ToList())
                 {
                     PartyAiOrder insert = new(order.Behavior, settlement);
 
@@ -172,12 +175,16 @@ internal static class CreateOrder
 
     private static void ChooseTargetCallback(List<InquiryElement> list)
     {
-        if (list.Count == 0)
+        if (list is null || list.Count == 0)
         {
             return;
         }
 
-        PartyAiOrder order = (PartyAiOrder)list.First().Identifier;
+        if (list.First().Identifier is not PartyAiOrder order)
+        {
+            return;
+        }
+
         if (_fallback)
         {
             _settings.SetFallbackOrder(order.Behavior, order.Target);
@@ -194,6 +201,6 @@ internal static class CreateOrder
             }
         }
 
-        _onCreateOrder.Invoke();
+        _onCreateOrder?.Invoke();
     }
 }

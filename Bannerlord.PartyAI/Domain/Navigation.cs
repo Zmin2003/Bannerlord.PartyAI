@@ -1,5 +1,4 @@
-﻿using Helpers;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -12,76 +11,6 @@ namespace Bannerlord.PartyAI.Domain;
 
 public static class Navigation
 {
-    /// <summary>
-    /// Mirrors vanilla AiVisitSettlementBehavior.GetBestNavigationDataForVisitingSettlement.
-    /// Computes the best navigation type and port transition flags for reaching a settlement.
-    /// </summary>
-    public static bool TryGetBestNavigationDataForSettlement(
-      MobileParty party,
-      Settlement settlement,
-      out MobileParty.NavigationType navigationType,
-      out bool isFromPort,
-      out bool isTargetingPort)
-    {
-        navigationType = MobileParty.NavigationType.None;
-        isFromPort = false;
-        isTargetingPort = false;
-
-        if (party == null || settlement == null)
-        {
-            return false;
-        }
-
-        // Normalize to canonical Settlement instance to avoid cache-key identity mismatches
-        Settlement normalizedSettlement = Settlement.Find(settlement.StringId) ?? settlement;
-
-        MobileParty.NavigationType bestNavType = MobileParty.NavigationType.None;
-        float bestDistance = float.MaxValue;
-        bool bestIsFromPort = false;
-
-        bool portBlocked = normalizedSettlement.HasPort &&
-                           normalizedSettlement.SiegeEvent != null &&
-                           normalizedSettlement.SiegeEvent.IsBlockadeActive;
-
-        // Try non-port targeting first (unless blockade prevents portless approach for naval-capable parties).
-        if (!portBlocked || !party.HasNavalNavigationCapability)
-        {
-            AiHelper.GetBestNavigationTypeAndAdjustedDistanceOfSettlementForMobileParty(
-              party,
-              normalizedSettlement,
-              false,
-              out bestNavType,
-              out bestDistance,
-              out bestIsFromPort);
-        }
-
-        // If the party can travel by sea and the settlement has a port, also try targeting the port.
-        if (party.HasNavalNavigationCapability && normalizedSettlement.HasPort)
-        {
-            AiHelper.GetBestNavigationTypeAndAdjustedDistanceOfSettlementForMobileParty(
-              party,
-              normalizedSettlement,
-              true,
-              out MobileParty.NavigationType portNavType,
-              out float portDistance,
-              out bool portIsFromPort);
-
-            if (portDistance < bestDistance)
-            {
-                navigationType = portNavType;
-                isFromPort = portIsFromPort;
-                isTargetingPort = true;
-                return navigationType != MobileParty.NavigationType.None;
-            }
-        }
-
-        navigationType = bestNavType;
-        isFromPort = bestIsFromPort;
-        isTargetingPort = false;
-
-        return navigationType != MobileParty.NavigationType.None;
-    }
-
     public static MobileParty.NavigationType SanitizeNavigationType(MobileParty.NavigationType navigationType)
     {
         if (navigationType == MobileParty.NavigationType.None)
@@ -99,24 +28,15 @@ public static class Navigation
         return navigationType;
     }
 
-    public static float GetSafeDistanceBetweenClosestTwoTowns(MobileParty.NavigationType navigationType)
-    {
-        var safeNavType = SanitizeNavigationType(navigationType);
-
-        try
-        {
-            return Campaign.Current.GetAverageDistanceBetweenClosestTwoTownsWithNavigationType(safeNavType);
-        }
-        catch (KeyNotFoundException)
-        {
-            return Campaign.Current.GetAverageDistanceBetweenClosestTwoTownsWithNavigationType(MobileParty.NavigationType.Default);
-        }
-    }
-
     public static Settlement? FindNearestSettlement(
         Func<Settlement, bool> condition,
         MobileParty mobileParty)
     {
+        if (mobileParty is null)
+        {
+            return null;
+        }
+
         return FindNearestSettlement(mobileParty, condition, mobileParty.NavigationCapability);
     }
 
@@ -141,14 +61,22 @@ public static class Navigation
             query = query.Where(condition);
         }
 
-        return query
+        List<Settlement> candidates = query
             .OrderBy(settlement =>
                 DistanceHelper.FindClosestDistanceFromMapPointToSettlement(
                     mapPoint,
                     settlement,
                     sanitizedNavType,
                     out _))
-            .Skip(MBRandom.RandomInt(5))
-            .FirstOrDefault();
+            .ToList();
+
+        // Vary the pick slightly, but never skip past the last candidate:
+        // with fewer candidates than the random skip, Skip() used to return
+        // null even though valid targets existed, and callers treated that
+        // as "no valid targets" and cleared the order.
+        int skip = candidates.Count > 1
+            ? MBRandom.RandomInt(Math.Min(5, candidates.Count))
+            : 0;
+        return candidates.Skip(skip).FirstOrDefault();
     }
 }

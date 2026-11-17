@@ -34,6 +34,12 @@ internal class PAIPrisonerRecruitmentCalculationModel : PrisonerRecruitmentCalcu
 
     public override bool IsPrisonerRecruitable(PartyBase party, CharacterObject character, out int conformityNeeded)
     {
+        if (party is null)
+        {
+            conformityNeeded = 0;
+            return false;
+        }
+
         bool result = BaseModel.IsPrisonerRecruitable(party, character, out conformityNeeded);
 
         if (!SubModule.PartySettingsManager.IsHeroManageable(party.LeaderHero))

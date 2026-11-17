@@ -42,7 +42,7 @@ public static class PartyHorseTrading
     private static void SellHorses(MobileParty mobileParty, Settlement settlement, int totalAmountToSell)
     {
         var horses = mobileParty.ItemRoster
-            .Where(element => element.EquipmentElement.Item.IsMountable)
+            .Where(element => !element.EquipmentElement.IsEmpty && element.Amount > 0 && element.EquipmentElement.Item?.IsMountable == true)
             .OrderByDescending(element => GetBuyPrice(element, mobileParty, settlement));
 
         var amountToSell = totalAmountToSell;
@@ -61,6 +61,11 @@ public static class PartyHorseTrading
 
     private static void BuyHorses(MobileParty mobileParty, Settlement settlement, PartyAiEntitySettings settings)
     {
+        if (settlement.Party?.ItemRoster is null)
+        {
+            return;
+        }
+
         var horses = settlement.Party.ItemRoster
             .Where(IsHorseToBuy)
             .OrderBy(element => GetBuyPrice(element, mobileParty, settlement));
@@ -96,7 +101,7 @@ public static class PartyHorseTrading
             oldGold = newGold;
 
             totalCosts += actualPrice;
-            budget -= totalCosts;
+            budget -= actualPrice;
         }
 
         settings.DeductHorseBudget(totalCosts);
@@ -118,8 +123,8 @@ public static class PartyHorseTrading
     {
         var equipment = element.EquipmentElement;
 
-        return equipment.Item.HasHorseComponent
-            && equipment.Item.HorseComponent.IsMount
+        return equipment.Item?.HasHorseComponent == true
+            && equipment.Item.HorseComponent?.IsMount == true
             && equipment.ItemModifier is null;
     }
 
@@ -129,7 +134,7 @@ public static class PartyHorseTrading
 
         var itemPrice = settlement.IsTown
             ? settlement.Town.GetItemPrice(equipment, mobileParty)
-            : settlement.Village.GetItemPrice(equipment, mobileParty);
+            : settlement.Village?.GetItemPrice(equipment, mobileParty) ?? 0;
 
         return itemPrice;
     }

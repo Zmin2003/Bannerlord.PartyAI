@@ -14,23 +14,20 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 
-public class PartyAICaravanOptionsVM : ViewModel
+public class PartyAICaravanOptionsVM : PartyOptionsVMBase
 {
-    private readonly Action _onClosePartyOptions;
     private PartyAIOptionToggleVM _filterSettlementsToggle = null!;
     private string _filteredSettlementsCount = string.Empty;
     private HintViewModel _filteredSettlementsCountHint = new();
-    private readonly PartyAiEntitySettings _settings;
     internal static List<Settlement> FilteredSettlements = new();
     internal static bool IsSelectFilteredSettlements = false;
 
     public PartyAICaravanOptionsVM(PartyAiEntitySettings settings, Action callback)
+        : base(settings, callback)
     {
-        _settings = settings;
-
-        if (_settings.Hero != null)
+        if (Settings.Hero != null)
         {
-            TitleText = new TextObject("{=PAIC76hjKpD}Edit Caravan Options for {HERO}'s party").SetTextVariable("HERO", _settings.Hero.Name.ToString()).ToString();
+            TitleText = new TextObject("{=PAIC76hjKpD}Edit Caravan Options for {HERO}'s party").SetTextVariable("HERO", Settings.Hero.Name?.ToString() ?? string.Empty).ToString();
         }
         else
         {
@@ -40,7 +37,6 @@ public class PartyAICaravanOptionsVM : ViewModel
         MaxTroopTierDropdown = new(settings.MaxTroopTier);
         AutomationLevelDropdown = new(settings.SettlementAutomation);
 
-        _onClosePartyOptions = callback;
         FilterSettlementsToggle = new(new("{=PAI7L3x9T3p}Filter Trading Settlements"), settings.FilterSettlements, new("{=PAIRrqrDxYm}The caravan will only visit settlements in this list."));
         FilteredSettlements = settings.FilteredSettlements?.ToList() ?? new();
 
@@ -131,6 +127,13 @@ public class PartyAICaravanOptionsVM : ViewModel
 
     public void EditFilteredSettlements()
     {
+        // MainParty is null while the player party is destroyed or
+        // disbanded; there is no position to compare against.
+        if (MobileParty.MainParty is not MobileParty mainParty)
+        {
+            return;
+        }
+
         string title = new TextObject("{=PAIr1WS36dp}Settlements to Visit").ToString();
         List<Settlement> settlements = Settlement.All.Where(s => s.IsTown).OrderBy(s => s.Name.ToString()).ToList();
         List<InquiryElement> list = new();
@@ -142,21 +145,31 @@ public class PartyAICaravanOptionsVM : ViewModel
             TextObject west = new("{=PAIWGp1Ti1N}west");
             TextObject hint = new TextObject("{=PAI7v81Hher}Currently {DIRECTION} of you.").SetTextVariable("DIRECTION", "");
             string direction = string.Empty;
-            if (settlement.GetPosition2D.y > MobileParty.MainParty.GetPosition2D.y)
+            try
             {
-                direction += north;
+                var settlementPosition = settlement.GetPosition2D;
+                var mainPartyPosition = mainParty.GetPosition2D;
+                if (settlementPosition.y > mainPartyPosition.y)
+                {
+                    direction += north;
+                }
+                if (settlementPosition.y < mainPartyPosition.y)
+                {
+                    direction += south;
+                }
+                if (settlementPosition.x > mainPartyPosition.x)
+                {
+                    direction += east;
+                }
+                if (settlementPosition.x < mainPartyPosition.x)
+                {
+                    direction += west;
+                }
             }
-            if (settlement.GetPosition2D.y < MobileParty.MainParty.GetPosition2D.y)
+            catch (KeyNotFoundException)
             {
-                direction += south;
-            }
-            if (settlement.GetPosition2D.x > MobileParty.MainParty.GetPosition2D.x)
-            {
-                direction += east;
-            }
-            if (settlement.GetPosition2D.x < MobileParty.MainParty.GetPosition2D.x)
-            {
-                direction += west;
+                // The navigation cache has no entry for this settlement
+                // (or the main party); list it without a direction hint.
             }
             hint.SetTextVariable("DIRECTION", direction);
             list.Add(new InquiryElement(settlement, settlement.Name.ToString(), new BannerImageIdentifier(settlement.MapFaction?.Banner, false), true, hint.ToString()));
@@ -165,8 +178,13 @@ public class PartyAICaravanOptionsVM : ViewModel
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, null, list, isExitShown: true, 1, list.Count,
           GameTexts.FindText("str_done").ToString(), GameTexts.FindText("str_cancel").ToString(), (List<InquiryElement> results) =>
           {
+              if (results is null)
+              {
+                  return;
+              }
+
               FilteredSettlements = results
-                  .Select(result => result.Identifier as Settlement)
+                  .Select(result => result?.Identifier as Settlement)
                   .Where(settlement => settlement is not null)
                   .Cast<Settlement>()
                   .ToList();
@@ -175,18 +193,11 @@ public class PartyAICaravanOptionsVM : ViewModel
         );
     }
 
-    public void AcceptEditPartyOptions()
+    protected override void ApplyToSettings()
     {
-        _settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem.Max;
-        _settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem.Level;
-        _settings.FilterSettlements = FilterSettlementsToggle.IsSelected;
-        _settings.FilteredSettlements = FilteredSettlements.ToList();
-
-        _onClosePartyOptions?.Invoke();
-    }
-
-    public void CancelEditPartyOptions()
-    {
-        _onClosePartyOptions?.Invoke();
+        Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
+        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem.Level;
+        Settings.FilterSettlements = FilterSettlementsToggle.IsSelected;
+        Settings.FilteredSettlements = FilteredSettlements.ToList();
     }
 }

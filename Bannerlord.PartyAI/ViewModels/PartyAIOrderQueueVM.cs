@@ -86,6 +86,6 @@ public class PartyAIOrderQueueVM : ViewModel
 
     public void DoneOrderQueue()
     {
-        _callback.Invoke();
+        _callback?.Invoke();
     }
 }

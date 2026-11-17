@@ -41,11 +41,11 @@ internal class SPInventoryVMMixin : BaseViewModelMixin<SPInventoryVM>
             {
                 OtherSideEquipmentMaxCountHint = new BasicTooltipViewModel(
                     () => CampaignUIHelper.GetPartyInventoryCapacityTooltip(otherParty));
-                weight = MathF.Ceiling(_vm.LeftItemListVM.Where(i => !i.ItemRosterElement.EquipmentElement.Item.IsMountable && !i.ItemRosterElement.EquipmentElement.Item.IsAnimal).Sum((SPItemVM x) => x.ItemRosterElement.GetRosterElementWeight()));
+                weight = MathF.Ceiling((_vm.LeftItemListVM ?? Enumerable.Empty<SPItemVM>()).Where(i => i?.ItemRosterElement.EquipmentElement.Item is { IsMountable: false, IsAnimal: false }).Sum((SPItemVM x) => x.ItemRosterElement.GetRosterElementWeight()));
             }
             else
             {
-                weight = MathF.Ceiling(_vm.LeftItemListVM.Sum((SPItemVM x) => x.ItemRosterElement.GetRosterElementWeight()));
+                weight = MathF.Ceiling((_vm.LeftItemListVM ?? Enumerable.Empty<SPItemVM>()).Where(x => x is not null).Sum((SPItemVM x) => x.ItemRosterElement.GetRosterElementWeight()));
             }
 
             TextObject textObject = GameTexts.FindText("str_LEFT_over_RIGHT");

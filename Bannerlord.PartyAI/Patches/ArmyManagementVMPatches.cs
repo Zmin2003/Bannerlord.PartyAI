@@ -71,26 +71,32 @@ internal class ArmyManagementVMPatches
 
                 if (armyLeader == Hero.MainHero)
                 {
-                    (Game.Current.GameStateManager.GameStates
-                        .Single(S => S is MapState) as MapState)
+                    Game.Current.GameStateManager.GameStates
+                        .OfType<MapState>().FirstOrDefault()
                         ?.OnArmyCreated(MobileParty.MainParty);
                 }
             }
 
-            // Attach all selected parties to the newly created (or existing) army
-            foreach (ArmyManagementItemVM item in __instance.PartiesInCart)
+            // Attach all selected parties to the newly created (or existing) army.
+            // If army creation failed above, MainParty.Army is still null and
+            // there is nothing to attach to: skip rather than assigning a
+            // null army and issuing escort orders to a non-existent army.
+            if (MobileParty.MainParty.Army != null)
             {
-                if (item.Party != MobileParty.MainParty)
+                foreach (ArmyManagementItemVM item in __instance.PartiesInCart)
                 {
-                    item.Party.Army = MobileParty.MainParty.Army;
+                    if (item.Party != MobileParty.MainParty)
+                    {
+                        item.Party.Army = MobileParty.MainParty.Army;
 
-                    SetPartyAiAction.GetActionForEscortingParty(
-                        item.Party,
-                        MobileParty.MainParty,
-                        item.Party.DesiredAiNavigationType,
-                        false,  // isFromPort
-                        false   // isTargetingPort
-                    );
+                        SetPartyAiAction.GetActionForEscortingParty(
+                            item.Party,
+                            MobileParty.MainParty,
+                            item.Party.DesiredAiNavigationType,
+                            false,  // isFromPort
+                            false   // isTargetingPort
+                        );
+                    }
                 }
             }
         }

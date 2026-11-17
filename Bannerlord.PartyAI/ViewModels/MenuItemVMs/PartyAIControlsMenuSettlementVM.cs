@@ -16,7 +16,7 @@ public class PartyAIControlsMenuSettlementVM : PartyAIControlsMenuPartyVM
 {
     private bool _isInspected = false;
 
-    public PartyAIControlsMenuSettlementVM(Settlement settlement, PartyAIControlsMenuVM menu) : base(settlement.OwnerClan.Leader, menu)
+    public PartyAIControlsMenuSettlementVM(Settlement settlement, PartyAIControlsMenuVM menu) : base(settlement?.OwnerClan?.Leader ?? Hero.MainHero, menu)
     {
         Settlement = settlement;
         Party = settlement.Town?.GarrisonParty?.Party;
@@ -127,7 +127,11 @@ public class PartyAIControlsMenuSettlementVM : PartyAIControlsMenuPartyVM
     [DataSourceProperty] public override string PartySize => Party is null
         ? new TextObject("{=PAI_TOWN_NO_GARRISON}No Garrison").ToString()
         : base.PartySize;
-    [DataSourceProperty] public BasicTooltipViewModel WallsHint => new(() => CampaignUIHelper.GetTownWallsTooltip(Settlement!.Town!));
+    // Castles have no Town; hovering the walls row used to pass null
+    // into the vanilla tooltip helper via Settlement!.Town!.
+    [DataSourceProperty] public BasicTooltipViewModel WallsHint => Settlement?.Town is not Town town
+        ? new BasicTooltipViewModel()
+        : new(() => CampaignUIHelper.GetTownWallsTooltip(town));
 
     public override void EditPartyOptions()
     {
@@ -143,16 +147,22 @@ public class PartyAIControlsMenuSettlementVM : PartyAIControlsMenuPartyVM
 
     public override void ShowHeroOnMap()
     {
+        if (Settlement is null || Game.Current?.GameStateManager is null || MapScreen.Instance is null)
+        {
+            return;
+        }
+
         Game.Current.GameStateManager.PopState();
         UISoundsHelper.PlayUISound("event:/ui/default");
-        MapScreen.Instance.FastMoveCameraToPosition(Settlement!.Position);
+        MapScreen.Instance.FastMoveCameraToPosition(Settlement.Position);
     }
 
     public override void OpenEncyclopediaLink()
     {
-        if (Settlement != null && Campaign.Current.EncyclopediaManager.GetPageOf(typeof(Settlement)).IsValidEncyclopediaItem(Settlement))
+        var encyclopediaManager = Campaign.Current?.EncyclopediaManager;
+        if (Settlement != null && encyclopediaManager?.GetPageOf(typeof(Settlement)) is { } page && page.IsValidEncyclopediaItem(Settlement))
         {
-            Campaign.Current.EncyclopediaManager.GoToLink(Settlement.EncyclopediaLink);
+            encyclopediaManager.GoToLink(Settlement.EncyclopediaLink);
         }
     }
 

@@ -53,8 +53,6 @@
 	<string id="PAIGJEcA4MB" text="Kingdom Garrisons"/>
 	<string id="PAI9BPfqnUx" text="Aggressive Patrols"/>
 	<string id="PAIFxvrVYlD" text="If enabled, all AI patrols will attack any parties that come in range if they can catch them. Amends the 'Patrolling around X' AI behavior to include searching for targets--normally they wander aimlessly and don't attack anything. This is applied across the board, so you may not want to enable it until you're in the vassal/kingdom stage so there'll be more bandits."/>
-	<string id="PAIbSXqbr08" text="AI Patrol Clan Territory"/>
-	<string id="PAIj0xo4vLJ" text="AI will fallback to patrolling its clan territory when there is nothing else to do. Applies to any lord party not managed by the mod."/>
 	<string id="PAIsUcGJNnV" text="Auto Create Clan Parties"/>
 	<string id="PAIurMNhxmp" text="Automatically create clan parties for heroes that are available. Parties will not be created for heroes that are in your party."/>
 	<string id="PAIQNbMherW" text="Keybind to open this control panel. If you lock yourself out with a broken key combo, use partyai.open in the console to get back here and fix it."/>
@@ -134,7 +132,6 @@
 	<string id="PAIK3xNilPb" text="Buy enough horses to mount your troops on foot in order to increase movement speed. If you set the budget to zero, this will still prevent unncessary selling of horses. Please note that some horse types do not count towards the speed bonus, like Sumpter Horses in native. This feature won't treat a horse as providing a speed bonus unless the game treats it that way in native or whatever overhaul you play."/>
 	<string id="PAIpTraw5lq" text="Recruit when below "/>
 	<string id="PAIMah8wd6z" text="Automatically set an order to go recruiting when party is below X% of it's max party size. The order will only be added if there is not an existing order to recruit troops in the queue and you are not directly commanding the party."/>
-	<string id="PAID8JkoxK0" text=" - Budget: "/>
 	<string id="PAIcyDMxg8t" text="Horse purchase budget per day."/>
 	<string id="PAIqGqAFj9G" text="Fallback Order: "/>
 	<string id="PAIDJ1aQnLC" text="Order to issue when the party is not in an army and has no current order."/>
@@ -204,10 +201,6 @@
 	<string id="PAIoLtvzpKU" text="PartyAIControls: Feature to enable armies without being a Vassal is not compatible with BannerKings."/>
 	<string id="PAIJPxU5978" text="{HERO} has created a new party near {SETTLEMENT}"/>
 	<string id="PAIOEWao2aI" text="{PARTY} is no longer {ORDER} because they were called to {ARMY}"/>
-	<string id="PAIw38SHHlH" text="{PARTY} is no longer {ORDER} because their food supplies ran low."/>
-	<string id="PAIxfQuD90U" text="Let me inspect your party's inventory."/>
-	<string id="PAI5m8VhtcI" text="Percentage must be greater than zero"/>
-	<string id="PAI9084MrFx" text="Percentage must be less than 99"/>
 	<string id="PAI5AWANWod" text="You must enter a number"/>
 	<string id="PAIxE5LIta2" text="Fine Tune Template"/>
 	<string id="PAI_AUTO_BATTLE_COMMANDER" text="Automatic Battle Commander"/>
@@ -301,12 +294,10 @@
 	<string id="PAI_TOWN_DAILY_PROJECTS" text="Manage Daily Projects"/>
 	<string id="PAI_TOWN_DAILY_PROJECTS_HINT" text="Select a continuous project when no building should be constructed or an emergency needs attention."/>
 	<string id="PAI_TOWN_AUTO_FUND" text="Fund Construction Automatically"/>
-	<string id="PAI_TOWN_AUTO_FUND_HINT" text="Move player gold into a settlement's construction reserve without spending below the configured player reserve."/>
 	<string id="PAI_TOWN_AUTO_FUND_SETTLEMENT_HINT" text="Move player gold into this settlement's construction reserve within the global player-gold limit."/>
 	<string id="PAI_TOWN_PLAYER_GOLD_RESERVE" text="Player Gold Reserve"/>
 	<string id="PAI_TOWN_PLAYER_GOLD_RESERVE_HINT" text="Automatic construction funding never reduces player gold below this amount."/>
 	<string id="PAI_TOWN_RESERVE_TARGET" text="Construction Reserve Target"/>
-	<string id="PAI_TOWN_RESERVE_TARGET_HINT" text="Stop adding construction funds after the settlement reserve reaches this amount."/>
 	<string id="PAI_TOWN_SETTLEMENT_RESERVE_TARGET_HINT" text="Stop adding construction funds after this settlement's reserve reaches this amount."/>
 	<string id="PAI_TOWN_DAILY_DEPOSIT_LIMIT" text="Daily Funding Limit"/>
 	<string id="PAI_TOWN_DAILY_DEPOSIT_LIMIT_HINT" text="Maximum construction funds that Town AI may add to one settlement per day."/>
@@ -359,8 +350,6 @@
 	<string id="PAI_TOWN_TARGET_DEFENSE_STRENGTH_HINT" text="Desired combined local defense strength. Zero lets Town AI calculate a target."/>
 	<string id="PAI_TOWN_AUTO_DONATE" text="Donate Garrison Troops Automatically"/>
 	<string id="PAI_TOWN_AUTO_DONATE_HINT" text="Allow assigned defenders whose party options permit donations to transfer troops once on arrival while preserving their minimum force."/>
-	<string id="PAI_TOWN_DONATION_TARGET" text="Garrison Donation Target"/>
-	<string id="PAI_TOWN_DONATION_TARGET_HINT" text="Stop automatic troop donations after the garrison reaches this many troops. Zero uses each settlement's target."/>
 	<string id="PAI_TOWN_MAX_DONATION_RATIO" text="Maximum Donation Share"/>
 	<string id="PAI_TOWN_MAX_DONATION_RATIO_HINT" text="Maximum share of an assigned party's troops that may be donated during one assignment."/>
 	<string id="PAI_TOWN_MIN_REMAINING_TROOPS" text="Minimum Remaining Party Troops"/>

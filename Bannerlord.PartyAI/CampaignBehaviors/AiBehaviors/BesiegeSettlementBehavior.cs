@@ -73,6 +73,6 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
             settings.ClearOrder();
         }
 
-        party.Ai.SetInitiative(0f, 1f, 2f);
+        party.Ai?.SetInitiative(0f, 1f, 2f);
     }
 }

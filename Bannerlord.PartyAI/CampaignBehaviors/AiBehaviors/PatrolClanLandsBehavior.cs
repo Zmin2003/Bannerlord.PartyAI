@@ -76,8 +76,8 @@ internal class PatrolClanLandsBehavior : PartyOrderBehaviorBase
         var range = averageDistance * settings.PatrolRadius;
         var maxDistanceSq = range * 2 * (range * 2);
 
-        var clanSettlements = hero.Clan.Settlements;
-        if (clanSettlements.Count == 0)
+        var clanSettlements = hero.Clan?.Settlements;
+        if (clanSettlements is null || clanSettlements.Count == 0 || hero.PartyBelongedTo is null)
         {
             settings.ClearOrder(); // fallback to kingdom settlements?
             return false;

@@ -160,7 +160,9 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private void EnableSmartCommander(Team team)
     {
-        if (!EnhancedBattleAi
+        if (team is null
+            || team.TeamAI is null
+            || !EnhancedBattleAi
             || !Mission.IsFieldBattle
             || HasExternalBattleAi())
         {
@@ -208,6 +210,7 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         if (formation == null
             || formation.CountOfUnits == 0
             || !formation.IsAIControlled
+            || formation.QuerySystem is null
             || (!formation.QuerySystem.IsRangedFormation && !formation.QuerySystem.IsRangedCavalryFormation))
         {
             return;
@@ -248,7 +251,7 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private void ShowBattleAssessment(Team team)
     {
-        if (_battleAssessmentShown || !Mission.IsFieldBattle)
+        if (_battleAssessmentShown || !Mission.IsFieldBattle || team?.QuerySystem is null)
         {
             return;
         }

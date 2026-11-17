@@ -22,7 +22,7 @@ internal static class PlayerTroopUpgrader
 
         List<CharacterObject> troops = party.MemberRoster
             .GetTroopRoster()
-            .Where(element => !element.Character.IsHero)
+            .Where(element => element.Character is not null && !element.Character.IsHero)
             .Select(element => element.Character)
             .ToList();
 
@@ -30,7 +30,7 @@ internal static class PlayerTroopUpgrader
         foreach (CharacterObject troop in troops)
         {
             int rosterIndex = party.MemberRoster.FindIndexOfTroop(troop);
-            if (rosterIndex < 0 || troop.UpgradeTargets.Length == 0)
+            if (rosterIndex < 0 || troop.UpgradeTargets is null || troop.UpgradeTargets.Length == 0)
             {
                 continue;
             }
@@ -86,7 +86,7 @@ internal static class PlayerTroopUpgrader
     {
         var model = Campaign.Current.Models.PartyTroopUpgradeModel;
         List<UpgradeOption> options = new();
-        if (!model.IsTroopUpgradeable(party, troop))
+        if (troop.UpgradeTargets is null || !model.IsTroopUpgradeable(party, troop))
         {
             return null;
         }
@@ -94,6 +94,11 @@ internal static class PlayerTroopUpgrader
         for (int index = 0; index < troop.UpgradeTargets.Length; index++)
         {
             CharacterObject target = troop.UpgradeTargets[index];
+            if (target is null)
+            {
+                continue;
+            }
+
             float chance = model.GetUpgradeChanceForTroopUpgrade(party, troop, index);
             if (chance <= 0f
                 || !model.CanPartyUpgradeTroopToTarget(party, troop, target)

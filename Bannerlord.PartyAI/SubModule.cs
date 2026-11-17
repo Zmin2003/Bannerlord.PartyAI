@@ -184,7 +184,7 @@ public class SubModule : MBSubModuleBase
         TakePrisonerActionPatches.Apply(harmony);
 
 #if !LOWER_THAN_1_5
-        GarrisonTroopsCampaginBehaviorPatches.Apply(harmony);
+        GarrisonTroopsCampaignBehaviorPatches.Apply(harmony);
 #endif
 
     }
@@ -210,8 +210,16 @@ public class SubModule : MBSubModuleBase
         starter.AddModel<TModel>(new TDecorator());
     }
 
-    private void ValidateGameModel(GameModel model)
+    private void ValidateGameModel(GameModel? model)
     {
+        // A model can be missing (unregistered / removed by another mod);
+        // this check exists to catch load-order problems, not to crash
+        // the game start on a missing model.
+        if (model is null)
+        {
+            return;
+        }
+
         var modelType = model.GetType();
         var modelAssembly = model.GetType().Assembly;
         var thisAssembly = GetType().Assembly;
@@ -221,7 +229,7 @@ public class SubModule : MBSubModuleBase
             return;
         }
 
-        if (!modelType.BaseType.IsAbstract)
+        if (modelType.BaseType?.IsAbstract == false)
         {
             var thisAssemblyName = thisAssembly.GetName().Name;
             var modelAssemblyName = modelAssembly.GetName().Name;

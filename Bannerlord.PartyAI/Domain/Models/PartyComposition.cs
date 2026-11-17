@@ -31,8 +31,11 @@ public class PartyComposition
     {
     }
 
-    public PartyComposition(PartyComposition original)
-        : this(original.Infantry, original.Ranged, original.Cavalry, original.HorseArcher)
+    // A null original can come from an old/corrupt save where the
+    // deserialized Composition was null; fall back to the default mix
+    // instead of throwing in the copy constructor.
+    public PartyComposition(PartyComposition? original)
+        : this(original?.Infantry ?? 0.35f, original?.Ranged ?? 0.30f, original?.Cavalry ?? 0.20f, original?.HorseArcher ?? 0.15f)
     {
     }
 
@@ -46,20 +49,23 @@ public class PartyComposition
 
     public void ApplyTemplate(PAICustomTemplate? template, out FormationClass[] formationTypes)
     {
-        if (template is not null)
-        {
-            formationTypes = template.UpgradeTargets
-                .GetTroopRoster()
-                .Select(element => element.Character.DefaultFormationClass.FallbackClass())
-                    .Distinct()
-                    .ToArray();
-
-            ClearUnusedFormations(formationTypes);
-        }
-        else
+        // UpgradeTargets is a deserialized TroopRoster and can be null
+        // (or hold entries whose Character failed to resolve) on an
+        // old/corrupt save; SyncData calls this on every loaded setting.
+        if (template?.UpgradeTargets is null)
         {
             formationTypes = FormationTypes;
+            return;
         }
+
+        formationTypes = template.UpgradeTargets
+            .GetTroopRoster()
+            .Where(element => element.Character is not null)
+            .Select(element => element.Character.DefaultFormationClass.FallbackClass())
+                .Distinct()
+                .ToArray();
+
+        ClearUnusedFormations(formationTypes);
     }
 
     public float this[FormationClass i]

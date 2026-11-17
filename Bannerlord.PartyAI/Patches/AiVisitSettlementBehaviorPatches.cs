@@ -21,7 +21,9 @@ internal class AiVisitSettlementBehaviorPatches
 
     private static void GetApproximateVolunteersCanBeRecruitedDataFromSettlementPostfix(ref (int, float) __result, Hero hero, Settlement settlement)
     {
-        if (!SubModule.PartySettingsManager.IsHeroManageable(hero) ||
+        if (settlement is null
+            || settlement.Notables is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero) ||
             hero.PartyBelongedTo == null ||
             hero.PartyBelongedTo.LeaderHero != hero)
         {
@@ -45,6 +47,13 @@ internal class AiVisitSettlementBehaviorPatches
 
         PartyComposition comp = Recruitment.GetPartyComposition(mobileParty.Party, heroSettings);
 
+        var volunteerModel = Campaign.Current?.Models?.VolunteerModel;
+        var wageModel = Campaign.Current?.Models?.PartyWageModel;
+        if (volunteerModel is null || wageModel is null)
+        {
+            return;
+        }
+
         int allowedCount = 0;
         int totalWage = 0;
 
@@ -52,15 +61,15 @@ internal class AiVisitSettlementBehaviorPatches
 
         foreach (Hero notable in settlement.Notables)
         {
-            if (!notable.IsAlive)
+            if (notable is null || notable.VolunteerTypes is null || !notable.IsAlive)
                 continue;
 
-            int maxIndex = Campaign.Current.Models.VolunteerModel.MaximumIndexHeroCanRecruitFromHero(
+            int maxIndex = volunteerModel.MaximumIndexHeroCanRecruitFromHero(
               mobileParty.IsGarrison ? mobileParty.Party.Owner : mobileParty.LeaderHero,
               notable
             );
 
-            for (int i = 0; i <= maxIndex && i < notable.VolunteerTypes.Length; i++)
+            for (int i = 0; i <= maxIndex && i < notable.VolunteerTypes.Length && i < maxSlotsPerNotable; i++)
             {
                 CharacterObject troop = notable.VolunteerTypes[i];
                 if (troop == null)
@@ -69,7 +78,7 @@ internal class AiVisitSettlementBehaviorPatches
                 if (Recruitment.ShouldRecruit(comp, heroSettings, troop, mobileParty.Party))
                 {
                     allowedCount++;
-                    totalWage += Campaign.Current.Models.PartyWageModel.GetCharacterWage(troop);
+                    totalWage += wageModel.GetCharacterWage(troop);
                 }
             }
         }

@@ -87,9 +87,6 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
         return true;
     }
 
-    public bool CancelAutomaticDefense(Hero? hero)
-        => hero is not null && RequestCancellation(hero, restoreSuspendedOrder: true);
-
     internal bool HandleAutomaticOrderFailure(Hero? hero, int automationToken)
     {
         if (hero is null
@@ -440,6 +437,11 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
 
     private IEnumerable<DefenderCandidate> GetCandidates(TownManagementOptions options)
     {
+        if (Clan.PlayerClan is null)
+        {
+            yield break;
+        }
+
         foreach (var component in Clan.PlayerClan.WarPartyComponents)
         {
             MobileParty? party = component?.MobileParty;
@@ -653,7 +655,14 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
         AutoDefenseAssignment assignment,
         bool restoreSuspendedOrder)
     {
-        Hero hero = assignment.Hero;
+        // Hero is a deserialized [SaveableProperty] and can be null;
+        // Dictionary.Remove(null) and the null key below would throw.
+        Hero? hero = assignment?.Hero;
+        if (hero is null)
+        {
+            return;
+        }
+
         PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(hero);
         if (restoreSuspendedOrder)
         {
@@ -808,6 +817,7 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
                 || defender.IsMilitia
                 || defender.IsCaravan
                 || defender.IsVillager
+                || defender.Party is null
                 || defender.MapFaction is null
                 || FactionManager.IsAtWarAgainstFaction(
                     defender.MapFaction,
@@ -828,7 +838,7 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
         foreach (AutoDefenseAssignment assignment in incomingAssignments)
         {
             MobileParty? incoming = assignment.Hero?.PartyBelongedTo;
-            if (incoming is not null && incoming.CurrentSettlement != settlement)
+            if (incoming is not null && incoming.Party is not null && incoming.CurrentSettlement != settlement)
             {
                 defenseStrength += incoming.Party.EstimatedStrength
                     * IncomingDefenderStrengthFactor;
@@ -988,6 +998,11 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
 
         internal float ThreatRatioAfterRemoving(MobileParty party)
         {
+            if (party?.Party is null)
+            {
+                return ThreatRatio;
+            }
+
             float contribution = party.CurrentSettlement == Settlement
                 ? party.Party.EstimatedStrength
                 : party.Party.EstimatedStrength * IncomingDefenderStrengthFactor;
@@ -1003,6 +1018,14 @@ public class AutoDefenseBehavior : CampaignBehaviorBase
             if (EnemyThreat <= 0f)
             {
                 return false;
+            }
+
+            // A null party contributes nothing, so the current ratio and
+            // defense strength stand.
+            if (party?.Party is null)
+            {
+                return ThreatRatio > minimumThreatRatio
+                    && DefenseStrength < TargetDefenseStrength;
             }
 
             float contribution = party.CurrentSettlement == Settlement

@@ -87,7 +87,12 @@ internal static class CopyPaste
 
     private static void ChooseCopyTypeCallback(List<InquiryElement> list)
     {
-        if (list.Count == 0) { return; }
+        if (list is null || list.Count == 0) { return; }
+
+        if (Clan.PlayerClan is null)
+        {
+            return;
+        }
 
         _copySources = list;
 
@@ -108,8 +113,8 @@ internal static class CopyPaste
                         .ConvertAll(s =>
               new InquiryElement(
                   s,
-                  s.Name.ToString(),
-                  new BannerImageIdentifier(s.OwnerClan.Banner, false))
+                  s.Name?.ToString() ?? string.Empty,
+                  new BannerImageIdentifier(s.OwnerClan?.Banner, false))
             );
             goto done;
         }
@@ -122,10 +127,10 @@ internal static class CopyPaste
         newList = heroList.ConvertAll(p =>
           new InquiryElement(
               p,
-              p.Name.ToString(),
+              p.Name?.ToString() ?? string.Empty,
               new CharacterImageIdentifier(CharacterCode.CreateFrom(p.CharacterObject)),
               true,
-              p.Clan.Name.ToString())
+              p.Clan?.Name?.ToString() ?? string.Empty)
         );
 
     done:
@@ -135,9 +140,24 @@ internal static class CopyPaste
 
     private static void ChooseDestinationPartiesCallback(List<InquiryElement> list)
     {
+        if (list is null)
+        {
+            return;
+        }
+
         foreach (InquiryElement p in list)
         {
-            PartyAiEntitySettings settings = p.Identifier is Settlement ? SubModule.PartySettingsManager.Settings((Settlement)p.Identifier) : SubModule.PartySettingsManager.Settings((Hero)p.Identifier);
+            PartyAiEntitySettings? settings = p?.Identifier switch
+            {
+                Settlement settlement => SubModule.PartySettingsManager.Settings(settlement),
+                Hero hero => SubModule.PartySettingsManager.Settings(hero),
+                _ => null
+            };
+            if (settings is null)
+            {
+                continue;
+            }
+
             foreach (InquiryElement source in _copySources)
             {
                 CopySettings(settings, source);
@@ -169,15 +189,21 @@ internal static class CopyPaste
 
             if (order.Behavior != PartyAiOrderType.None)
             {
-                // Reconstruct the order state using Clones to avoid reference sharing
-                if (_source.Order != null)
+                // Reconstruct the order state using Clones to avoid reference sharing.
+                // Skip automated orders (AutomationToken > 0, e.g. auto-defense):
+                // pasting one would turn it into a permanent manual order
+                // that auto-defense no longer manages or releases.
+                if (_source.Order != null && _source.Order.AutomationToken == 0)
                 {
                     settings.SetOrder(_source.Order.Behavior, _source.Order.Target);
                 }
 
-                foreach (PartyAiOrder queuedOrder in _source.OrderQueue)
+                foreach (PartyAiOrder queuedOrder in _source.OrderQueue ?? Enumerable.Empty<PartyAiOrder>())
                 {
-                    settings.OrderQueue.Add(new(queuedOrder));
+                    if (queuedOrder is not null && queuedOrder.AutomationToken == 0)
+                    {
+                        settings.OrderQueue.Add(new(queuedOrder));
+                    }
                 }
             }
         }

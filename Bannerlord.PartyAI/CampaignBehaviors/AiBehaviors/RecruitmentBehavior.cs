@@ -43,6 +43,9 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
     public override void SyncData(IDataStore dataStore)
     {
         dataStore.SyncData("_recentlyRecruitedFromSettlements", ref _recentlyRecruitedFromSettlements);
+        // An old save without this key loads it as null; the daily tick
+        // and recruitment checks use it unconditionally.
+        _recentlyRecruitedFromSettlements ??= new();
     }
 
     private void OnTroopRecruited(Hero recruiter, Settlement settlement, Hero source, CharacterObject troop, int amount)
@@ -54,6 +57,11 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         }
 
         var party = recruiter.PartyBelongedTo;
+        if (party is null)
+        {
+            return;
+        }
+
         var partyComposition = Recruitment.GetPartyComposition(party.Party, settings);
 
         _recentlyRecruitedFromSettlements.Add(new(settlement, CampaignTime.Now, recruiter.PartyBelongedTo));
@@ -74,7 +82,7 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
         int freeSlots = party.Party.PartySizeLimit - party.Party.NumberOfAllMembers;
         float partyRatio = party.PartySizeRatio;
-        if (freeSlots <= 0 || partyRatio > settings.Composition.GetTotal())
+        if (freeSlots <= 0 || partyRatio >= 1f)
         {
             settings.ClearOrder();
             return;
@@ -109,7 +117,7 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
             return;
         }
 
-        party.Ai.SetInitiative(0f, 1f, 2f);
+        party.Ai?.SetInitiative(0f, 1f, 2f);
     }
 
     private bool ShouldPickNewRecruitmentTarget(
@@ -196,6 +204,14 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
     private void TrySetAutoRecruitmentOrder(PartyAiEntitySettings settings, MobileParty party)
     {
+        // Never overwrite an automatic defense assignment: replacing the
+        // automated DefendSettlement order would drop the assignment and
+        // discard the suspended player order it was protecting.
+        if (SubModule.AutoDefenseBehavior?.IsAutomaticallyDefending(party) == true)
+        {
+            return;
+        }
+
         if (ShouldAutoRecruit(settings, party)
             && CanUseRecruitOrderAutomatically(settings))
         {

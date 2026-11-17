@@ -33,7 +33,7 @@ internal static class HeroEquipmentOptimizer
         List<Hero> heroes = new[] { party.LeaderHero }
             .Concat(party.MemberRoster
                 .GetTroopRoster()
-                .Where(element => element.Character.IsHero)
+                .Where(element => element.Character is not null && element.Character.IsHero)
                 .Select(element => element.Character.HeroObject))
             .Where(hero => hero is not null
                 && hero != Hero.MainHero

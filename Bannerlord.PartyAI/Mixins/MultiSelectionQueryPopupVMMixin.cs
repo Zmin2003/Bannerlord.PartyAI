@@ -66,13 +66,20 @@ internal class MultiSelectionQueryPopupVMMixin : BaseViewModelMixin<MultiSelecti
     [DataSourceMethod]
     public void SelectAll()
     {
+        if (_vm.InquiryElements is null)
+        {
+            return;
+        }
+
         foreach (InquiryElementVM e in _vm.InquiryElements)
         {
-            if (e.IsEnabled)
+            if (e is null || !e.IsEnabled)
             {
-                e.IsSelected = true;
-                e.RefreshValues();
+                continue;
             }
+
+            e.IsSelected = true;
+            e.RefreshValues();
         }
     }
 
@@ -90,7 +97,8 @@ internal class MultiSelectionQueryPopupVMMixin : BaseViewModelMixin<MultiSelecti
         {
             foreach (InquiryElementVM e in inquiryElements)
             {
-                if (PartyAIModOptionsVM.ChosenPartyLeaders.Contains((Hero)e.InquiryElement.Identifier))
+                if (e?.InquiryElement?.Identifier is Hero hero
+                    && PartyAIModOptionsVM.ChosenPartyLeaders.Contains(hero))
                 {
                     e.IsSelected = true;
                     e.RefreshValues();

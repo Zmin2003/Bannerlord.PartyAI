@@ -27,10 +27,13 @@ public class PartyAIControlsMenuPartyVM : ViewModel
     private bool _isInspected;
     internal Army? Army => Party?.MobileParty?.Army;
 
-    public PartyAIControlsMenuPartyVM(Hero leader, PartyAIControlsMenuVM menu)
+    public PartyAIControlsMenuPartyVM(Hero? leader, PartyAIControlsMenuVM menu)
     {
         _menu = menu;
-        Leader = leader;
+        // A null leader (ownerless settlement, clan without a leader)
+        // falls back to the main hero so the panel can still open; the
+        // settlement VM passes Hero.MainHero explicitly for that case.
+        Leader = leader ?? Hero.MainHero;
         if (Leader.IsPartyLeader)
         {
             Party = Leader.PartyBelongedTo?.Party;
@@ -38,7 +41,7 @@ public class PartyAIControlsMenuPartyVM : ViewModel
 
         CharacterCode characterCode = CharacterCode.CreateFrom(Leader.CharacterObject);
         Visual = new CharacterImageIdentifierVM(characterCode);
-        ClanVisual = new BannerImageIdentifierVM(Leader.Clan.Banner, true);
+        ClanVisual = new BannerImageIdentifierVM(Leader.Clan?.Banner, true);
         AllowEditComposition = true;
         AllowEditTemplate = true;
         EditCompositionHint = new(new TextObject("{=PAIQNUqwt4C}Edit"));
@@ -56,7 +59,7 @@ public class PartyAIControlsMenuPartyVM : ViewModel
 
     internal virtual PartyAiEntitySettings Settings => SubModule.PartySettingsManager.Settings(Leader);
 
-    [DataSourceProperty] public virtual string LeaderName => Leader.Name.ToString();
+    [DataSourceProperty] public virtual string LeaderName => Leader.Name?.ToString() ?? string.Empty;
     [DataSourceProperty] public virtual bool ShowPortrait => true;
     [DataSourceProperty] public string TemplateName => Settings.PartyTemplate?.Name?.ToString() ?? new TextObject("{=PATZD6SvrZr}No Template").ToString();
     [DataSourceProperty] public bool IsInArmy => Army != null && !IsArmyLeader;
@@ -88,10 +91,10 @@ public class PartyAIControlsMenuPartyVM : ViewModel
     [DataSourceProperty] public PartyAIOptionToggleVM CopyPasteToggle { get; set; }
 
     [DataSourceProperty]
-    public virtual string PartySize => GameTexts.FindText("str_LEFT_over_RIGHT").SetTextVariable("LEFT", Party?.MobileParty.MemberRoster.TotalManCount ?? 0).SetTextVariable("RIGHT", Party?.MobileParty.Party.PartySizeLimit ?? 0).ToString();
+    public virtual string PartySize => GameTexts.FindText("str_LEFT_over_RIGHT").SetTextVariable("LEFT", Party?.MobileParty?.MemberRoster?.TotalManCount ?? 0).SetTextVariable("RIGHT", Party?.MobileParty?.Party?.PartySizeLimit ?? 0).ToString();
 
     [DataSourceProperty]
-    public HintViewModel ClanHint => new(Leader.Clan.Name);
+    public HintViewModel ClanHint => new(Leader.Clan?.Name ?? new TextObject(""));
 
     [DataSourceProperty]
     public string OptionsText => new TextObject("{=PAIQnwbXcqc}Options").ToString();
@@ -177,15 +180,16 @@ public class PartyAIControlsMenuPartyVM : ViewModel
 
     public virtual void OpenEncyclopediaLink()
     {
-        if (Leader != null && Campaign.Current.EncyclopediaManager.GetPageOf(typeof(Hero)).IsValidEncyclopediaItem(Leader))
+        var encyclopediaManager = Campaign.Current?.EncyclopediaManager;
+        if (Leader != null && encyclopediaManager?.GetPageOf(typeof(Hero)) is { } page && page.IsValidEncyclopediaItem(Leader))
         {
-            Campaign.Current.EncyclopediaManager.GoToLink(Leader.EncyclopediaLink);
+            encyclopediaManager.GoToLink(Leader.EncyclopediaLink);
         }
     }
 
     public virtual void ShowHeroOnMap()
     {
-        if (Leader == null)
+        if (Leader == null || Game.Current?.GameStateManager is null || MapScreen.Instance is null)
         {
             return;
         }

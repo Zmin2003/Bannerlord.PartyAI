@@ -1,4 +1,5 @@
 ﻿using Bannerlord.PartyAI.CampaignBehaviors;
+using System;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core.ViewModelCollection.Selector;
 using TaleWorlds.Library;
@@ -43,13 +44,16 @@ public class PartyAIMaxPartiesDropdownVM : ViewModel
 
         SortOptions.AddItem(new PartyAIMaxPartiesSelectorItemVM(new TextObject("{=PAIIqVpFFAi}Max"), 0));
 
-        var partyAutoCreationBehavior = Campaign.Current.GetCampaignBehavior<PartyAutoCreationBehavior>();
+        int warPartyLimit = Clan.PlayerClan?.WarPartyLimit ?? 0;
+        int maxAutoParties = Campaign.Current?.GetCampaignBehavior<PartyAutoCreationBehavior>()?.AutoCreateClanPartiesMax ?? 0;
 
-        for (int i = 1; i <= Clan.PlayerClan.WarPartyLimit || i <= partyAutoCreationBehavior.AutoCreateClanPartiesMax; i++)
+        for (int i = 1; i <= warPartyLimit || i <= maxAutoParties; i++)
         {
             SortOptions.AddItem(new PartyAIMaxPartiesSelectorItemVM(new TextObject("{=!}" + i.ToString()), i));
         }
-        SortOptions.SelectedIndex = partyAutoCreationBehavior.AutoCreateClanPartiesMax;
+        // Clamp like the sibling dropdowns: a negative saved value left
+        // SelectedItem null and crashed the save point reading .Max.
+        SortOptions.SelectedIndex = Math.Max(0, Math.Min(SortOptions.ItemList.Count - 1, maxAutoParties));
     }
 
 }

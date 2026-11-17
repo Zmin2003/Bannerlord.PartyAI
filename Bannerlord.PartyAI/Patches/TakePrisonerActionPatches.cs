@@ -31,6 +31,11 @@ internal class TakePrisonerActionPatches
 
     private static void ApplyInternalPostfix(PartyBase capturerParty, Hero prisonerCharacter, bool isEventCalled)
     {
+        if (prisonerCharacter is null)
+        {
+            return;
+        }
+
         if (!SubModule.PartySettingsManager.IsHeroManageable(capturerParty?.LeaderHero))
         {
             return;

@@ -24,7 +24,7 @@ internal class ResetPartyAiBehavior : CampaignBehaviorBase
         }
 
         var settings = SubModule.PartySettingsManager.Settings(hero);
-        if (settings.HasActiveOrder)
+        if (settings.HasActiveOrder && party.Ai is not null)
         {
             // It's most likely unncessary
             party.Ai.RethinkAtNextHourlyTick = true;

@@ -63,7 +63,6 @@ public class PartyAIModOptionsVM : ViewModel
     public static bool IsAutoCreatePartyLeaderRosterSelection;
     public static List<Hero> ChosenPartyLeaders = new();
 
-    private bool _areModOptionsVisible;
     private int _hiddenLeadersCount;
     private string _hiddenLeadersHint = string.Empty;
     private readonly TextObject _manageClanGarrisonsHint = new("{=PAIYkuWNX8E}Manage garrison parties for your clan.");
@@ -73,11 +72,11 @@ public class PartyAIModOptionsVM : ViewModel
     private int _autoCaravanGoldReserve;
     private readonly Action _callback;
 
-    private readonly PartyAutoCreationBehavior _autoCreationBehavior;
+    private readonly PartyAutoCreationBehavior? _autoCreationBehavior;
 
     public PartyAIModOptionsVM(Action callback)
     {
-        _autoCreationBehavior = Campaign.Current.GetCampaignBehavior<PartyAutoCreationBehavior>();
+        _autoCreationBehavior = Campaign.Current?.GetCampaignBehavior<PartyAutoCreationBehavior>();
 
         _callback = callback;
         TitleText = new TextObject("{=PAIWV53ONlQ}Edit Mod Options").ToString();
@@ -142,17 +141,17 @@ public class PartyAIModOptionsVM : ViewModel
       
         AutoCreateClanPartiesToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAIsUcGJNnV}Auto Create Clan Parties"),
-            _autoCreationBehavior.AutoCreateClanParties,
+            _autoCreationBehavior?.AutoCreateClanParties ?? false,
             new TextObject("{=PAIurMNhxmp}Automatically create clan parties for heroes that are available. Parties will not be created for heroes that are in your party."));
 
         AutoCreateClanCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_CREATE_CARAVANS}Auto Create Clan Caravans"),
-            _autoCreationBehavior.AutoCreateClanCaravans,
+            _autoCreationBehavior?.AutoCreateClanCaravans ?? false,
             new TextObject("{=PAI_AUTO_CREATE_CARAVANS_HINT}While the main party is in a safe town, automatically pay for at most one caravan per day until the configured limit is reached. The best available companion is selected by trade, scouting and tactics skill."));
 
         AutoCreateEliteCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_ELITE_CARAVANS}Use Elite Caravans"),
-            _autoCreationBehavior.AutoCreateEliteCaravans,
+            _autoCreationBehavior?.AutoCreateEliteCaravans ?? false,
             new TextObject("{=PAI_AUTO_ELITE_CARAVANS_HINT}Create the more expensive caravan variant with stronger starting guards."));
 
         ControlPanelKeySelector = new(
@@ -184,19 +183,34 @@ public class PartyAIModOptionsVM : ViewModel
 
         AutoCreateClanPartiesMaxController = new PartyAIMaxPartiesDropdownVM();
         AutoCreateClanCaravansMaxController = new PartyAIMaxCaravansDropdownVM(
-            _autoCreationBehavior.AutoCreateClanCaravansMax);
-        _autoCaravanGoldReserve = _autoCreationBehavior.AutoCreateClanCaravansGoldReserve;
+            _autoCreationBehavior?.AutoCreateClanCaravansMax ?? 1);
+        _autoCaravanGoldReserve = _autoCreationBehavior?.AutoCreateClanCaravansGoldReserve ?? 30000;
 
-        ChosenPartyLeaders = _autoCreationBehavior.AutoCreateClanPartiesRoster.ToList();
+        ChosenPartyLeaders = _autoCreationBehavior?.AutoCreateClanPartiesRoster?.ToList() ?? new();
         LeaderRoster = new MBBindingList<PartyAIPartyLeaderRosterImageVM>();
         foreach (Hero h in ChosenPartyLeaders)
         {
+            if (h is null)
+            {
+                continue;
+            }
+
             LeaderRosterAdd(h);
         }
         LeaderRosterHiddenText = _hiddenLeadersCount > 0 ? "+" + _hiddenLeadersCount.ToString() : string.Empty;
         LeaderRosterHiddenHint = new HintViewModel(new TextObject("{=!}" + _hiddenLeadersHint));
 
         _troopsConvertedPerDay = SubModule.PartySettingsManager.TroopsConvertedPerDay;
+
+        if (_autoCreationBehavior is null)
+        {
+            // Old save where the behavior was never registered: show the
+            // defaults above, but don't let the user change auto-creation
+            // settings that have nowhere to save to.
+            AutoCreateClanPartiesToggle.IsDisabled = true;
+            AutoCreateClanCaravansToggle.IsDisabled = true;
+            AutoCreateEliteCaravansToggle.IsDisabled = true;
+        }
 
         RefreshValues();
         OnChangeAllowTroopConversion(AllowTroopConversionForGarrisonsToggle.IsSelected);
@@ -219,24 +233,6 @@ public class PartyAIModOptionsVM : ViewModel
             ManageKingdomGarrisonsToggle.IsSelected = false;
             ManageClanGarrisonsToggle.Hint = new HintViewModel(_cannotManageGarrisonsHint);
             ManageKingdomGarrisonsToggle.Hint = new HintViewModel(_cannotManageGarrisonsHint);
-        }
-    }
-
-    [DataSourceProperty]
-    public bool AreModOptionsVisible
-    {
-        get
-        {
-            return _areModOptionsVisible;
-        }
-        set
-        {
-            if (value != _areModOptionsVisible)
-            {
-                _areModOptionsVisible = value;
-                RefreshValues();
-                OnPropertyChangedWithValue(value, "AreModOptionsVisible");
-            }
         }
     }
 
@@ -391,6 +387,11 @@ public class PartyAIModOptionsVM : ViewModel
         foreach (InquiryElement item in list)
         {
             Hero h = (Hero)item.Identifier;
+            if (h is null)
+            {
+                continue;
+            }
+
             ChosenPartyLeaders.Add(h);
             LeaderRosterAdd(h);
         }
@@ -434,12 +435,15 @@ public class PartyAIModOptionsVM : ViewModel
             SubModule.PartySettingsManager.ManageCaravans = true;
         }
 
-        _autoCreationBehavior.UpdateSettings(
+        // The behavior is null on an old save where it was never
+        // registered; the toggles above still save, this part just
+        // has nowhere to go.
+        _autoCreationBehavior?.UpdateSettings(
             AutoCreateClanPartiesToggle.IsSelected,
-            AutoCreateClanPartiesMaxController.SortOptions.SelectedItem.Max,
+            AutoCreateClanPartiesMaxController.SortOptions.SelectedItem?.Max ?? 0,
             ChosenPartyLeaders.ToList(),
             AutoCreateClanCaravansToggle.IsSelected,
-            AutoCreateClanCaravansMaxController.SortOptions.SelectedItem.Max,
+            AutoCreateClanCaravansMaxController.SortOptions.SelectedItem?.Max ?? 0,
             _autoCaravanGoldReserve,
             AutoCreateEliteCaravansToggle.IsSelected);
 
@@ -467,11 +471,11 @@ public class PartyAIModOptionsVM : ViewModel
             }
         }
 
-        _callback.Invoke();
+        _callback?.Invoke();
     }
 
     public void CancelEditModOptions()
     {
-        _callback.Invoke();
+        _callback?.Invoke();
     }
 }

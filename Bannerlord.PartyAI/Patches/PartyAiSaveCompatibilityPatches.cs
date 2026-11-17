@@ -87,8 +87,17 @@ internal static class PartyAiSaveCompatibilityPatches
 
         // v1.5.2 wrote this obsolete enum as a missing child struct. Treat it as
         // its harmless default so the rest of the PartyAI settings can load.
-        object basicType = Enum.Parse(_savedMemberTypeField.FieldType, "BasicType");
-        _savedMemberTypeField.SetValue(__instance, basicType);
-        _dataField.SetValue(__instance, MobileParty.PartyObjective.Neutral);
+        // This runs on the save-load path: if the enum value or the field
+        // assignment fails, abandon the repair instead of failing the
+        // whole load (which is exactly what this patch exists to prevent).
+        try
+        {
+            object basicType = Enum.Parse(_savedMemberTypeField.FieldType, "BasicType");
+            _savedMemberTypeField.SetValue(__instance, basicType);
+            _dataField.SetValue(__instance, MobileParty.PartyObjective.Neutral);
+        }
+        catch (Exception)
+        {
+        }
     }
 }

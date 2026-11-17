@@ -53,8 +53,6 @@
     <string id="PAIGJEcA4MB" text="王国驻军"/>
     <string id="PAI9BPfqnUx" text="主动巡逻"/>
     <string id="PAIFxvrVYlD" text="启用后，所有 AI 巡逻队都会主动攻击进入范围且能够追上的目标。此项会让“巡逻某地周边”的 AI 行为主动搜寻目标，而不是漫无目的地移动。该效果会应用于所有相关部队，建议等到附庸或王国阶段、地图上强盗较多时再启用。"/>
-    <string id="PAIbSXqbr08" text="AI 巡逻家族领地"/>
-    <string id="PAIj0xo4vLJ" text="AI 无事可做时会改为巡逻所属家族领地。适用于所有未由本模组管理的领主部队。"/>
     <string id="PAIsUcGJNnV" text="自动创建家族部队"/>
     <string id="PAIurMNhxmp" text="自动为可用英雄创建家族部队。位于玩家部队中的英雄不会被选中。"/>
     <string id="PAIQNbMherW" text="打开此控制面板的快捷键。如果按键组合失效导致无法打开，可在控制台输入 partyai.open 返回此处修改。"/>
@@ -134,7 +132,6 @@
     <string id="PAIK3xNilPb" text="购买足够的马匹供步行士兵使用，以提高地图移动速度。将预算设为 0 仍可阻止部队不必要地出售马匹。请注意，部分马匹（如原版的驮马）不计入速度加成；只有游戏本身或当前大型模组认可的马匹才会被本功能视为提供速度加成。"/>
     <string id="PAIpTraw5lq" text="低于此比例时招募："/>
     <string id="PAIMah8wd6z" text="当部队人数低于上限的指定百分比时，自动添加招募命令。仅当命令队列中没有现有招募命令，且你未直接指挥该部队时才会添加。"/>
-    <string id="PAID8JkoxK0" text=" - 预算："/>
     <string id="PAIcyDMxg8t" text="每日买马预算。"/>
     <string id="PAIqGqAFj9G" text="后备命令："/>
     <string id="PAIDJ1aQnLC" text="部队不在军团中且没有当前命令时执行的命令。"/>
@@ -204,10 +201,6 @@
     <string id="PAIoLtvzpKU" text="部队 AI 控制：无需成为附庸即可组建军团的功能与 Banner Kings 不兼容。"/>
     <string id="PAIJPxU5978" text="{HERO} 已在 {SETTLEMENT} 附近创建一支新部队"/>
     <string id="PAIOEWao2aI" text="{PARTY} 因被召集至 {ARMY}，已停止执行“{ORDER}”"/>
-    <string id="PAIw38SHHlH" text="{PARTY} 因食物不足，已停止执行“{ORDER}”。"/>
-    <string id="PAIxfQuD90U" text="让我检查一下你部队的物品栏。"/>
-    <string id="PAI5m8VhtcI" text="百分比必须大于 0"/>
-    <string id="PAI9084MrFx" text="百分比必须小于 99"/>
     <string id="PAI5AWANWod" text="必须输入数字"/>
     <string id="PAIxE5LIta2" text="微调模板"/>
     <string id="PAI_AUTO_BATTLE_COMMANDER" text="自动战场指挥官"/>
@@ -301,12 +294,10 @@
     <string id="PAI_TOWN_DAILY_PROJECTS" text="管理每日项目"/>
     <string id="PAI_TOWN_DAILY_PROJECTS_HINT" text="无需建设建筑或出现紧急状况时，自动选择持续项目。"/>
     <string id="PAI_TOWN_AUTO_FUND" text="自动投入建设资金"/>
-    <string id="PAI_TOWN_AUTO_FUND_HINT" text="从玩家金币向定居点建设储备投入资金，但不会低于设定的玩家保留金币。"/>
     <string id="PAI_TOWN_AUTO_FUND_SETTLEMENT_HINT" text="在全局玩家保留金币限制内，自动向此定居点的建设储备投入资金。"/>
     <string id="PAI_TOWN_PLAYER_GOLD_RESERVE" text="玩家保留金币"/>
     <string id="PAI_TOWN_PLAYER_GOLD_RESERVE_HINT" text="自动投入建设资金时，不会让玩家金币低于此数值。"/>
     <string id="PAI_TOWN_RESERVE_TARGET" text="建设储备目标"/>
-    <string id="PAI_TOWN_RESERVE_TARGET_HINT" text="定居点建设储备达到此数值后停止投入。"/>
     <string id="PAI_TOWN_SETTLEMENT_RESERVE_TARGET_HINT" text="此定居点的建设储备达到该数值后停止投入。"/>
     <string id="PAI_TOWN_DAILY_DEPOSIT_LIMIT" text="每日投入上限"/>
     <string id="PAI_TOWN_DAILY_DEPOSIT_LIMIT_HINT" text="城镇 AI 每天可向单个定居点投入的建设资金上限。"/>
@@ -359,8 +350,6 @@
     <string id="PAI_TOWN_TARGET_DEFENSE_STRENGTH_HINT" text="期望的本地总防御战力。设为 0 由城镇 AI 自动计算。"/>
     <string id="PAI_TOWN_AUTO_DONATE" text="自动补充驻军"/>
     <string id="PAI_TOWN_AUTO_DONATE_HINT" text="允许部队选项中准许捐兵的派防部队在抵达时移交一次士兵，同时保留最低兵力。"/>
-    <string id="PAI_TOWN_DONATION_TARGET" text="驻军补充目标"/>
-    <string id="PAI_TOWN_DONATION_TARGET_HINT" text="驻军达到此人数后停止自动移交士兵。设为 0 时使用各定居点目标。"/>
     <string id="PAI_TOWN_MAX_DONATION_RATIO" text="最大移交比例"/>
     <string id="PAI_TOWN_MAX_DONATION_RATIO_HINT" text="一次驻守任务中最多可从被派遣部队移交的士兵比例。"/>
     <string id="PAI_TOWN_MIN_REMAINING_TROOPS" text="部队最低留兵"/>

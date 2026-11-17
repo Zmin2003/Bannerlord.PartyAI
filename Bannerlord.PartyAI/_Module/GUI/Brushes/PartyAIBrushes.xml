@@ -33,12 +33,6 @@
     </Styles>
   </Brush>
 
-  <Brush Name="PartyAI.Menu.WarningText" Font="FiraSansExtraCondensed-Regular" TextHorizontalAlignment="Left" TextVerticalAlignment="Center">
-    <Styles>
-      <Style Name="Default" FontColor="#FF9B83FF" TextOutlineAmount="0" FontSize="22" />
-    </Styles>
-  </Brush>
-
   <Brush Name="PartyAI.Menu.Row.Background">
     <Layers>
       <BrushLayer Name="Background" Sprite="BlankWhiteSquare_9" Color="#17130FCC" />

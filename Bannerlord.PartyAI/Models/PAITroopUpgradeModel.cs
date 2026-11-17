@@ -45,12 +45,19 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
     public override float GetUpgradeChanceForTroopUpgrade(PartyBase party, CharacterObject troop, int upgradeTargetIndex)
     {
+        if (party is null || troop is null)
+        {
+            return 0f;
+        }
+
         if (!IsPartyManaged(party))
         {
             return BaseModel.GetUpgradeChanceForTroopUpgrade(party, troop, upgradeTargetIndex);
         }
 
-        if (upgradeTargetIndex < 0 || upgradeTargetIndex >= troop.UpgradeTargets.Length || troop.UpgradeTargets.Length == 0)
+        if (troop?.UpgradeTargets is null
+            || upgradeTargetIndex < 0
+            || upgradeTargetIndex >= troop.UpgradeTargets.Length)
         {
             return 0.00001f;
         }
@@ -87,7 +94,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
             }
         }
 
-        if (heroSettings.PartyTemplate?.Troops.Contains(troop.UpgradeTargets[upgradeTargetIndex]) ?? true)
+        if (heroSettings.PartyTemplate?.Troops?.Contains(troop.UpgradeTargets[upgradeTargetIndex]) ?? true)
         {
             IEnumerable<FormationClass> newTargets = Recruitment.UpgradeTargets(troop.UpgradeTargets[upgradeTargetIndex], true, heroSettings.PartyTemplate).ConvertAll(c => FormationClassExtensions.FallbackClass(c.DefaultFormationClass)).Distinct();
             IEnumerable<FormationClass> currentTargets = Recruitment.UpgradeTargets(troop, true, heroSettings.PartyTemplate).ConvertAll(c => FormationClassExtensions.FallbackClass(c.DefaultFormationClass)).Distinct();
@@ -127,6 +134,11 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
     private static bool IsPartyManaged(PartyBase party)
     {
+        if (party is null)
+        {
+            return false;
+        }
+
         MobileParty? mobileParty = party.MobileParty;
         if (mobileParty is null)
         {

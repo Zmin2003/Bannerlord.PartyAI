@@ -97,7 +97,7 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
             return 0;
         }
 
-        RecruitmentCampaignBehavior? behavior = Campaign.Current
+        RecruitmentCampaignBehavior? behavior = Campaign.Current?
             .GetCampaignBehavior<RecruitmentCampaignBehavior>();
 
         return RecruitmentCampaignBehaviorPatches.RecruitEligibleVolunteers(
@@ -119,7 +119,7 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
             return 0;
         }
 
-        PartyUpgraderCampaignBehavior? behavior = Campaign.Current
+        PartyUpgraderCampaignBehavior? behavior = Campaign.Current?
             .GetCampaignBehavior<PartyUpgraderCampaignBehavior>();
         if (behavior is null)
         {
@@ -128,21 +128,24 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
         int powerBefore = party.MemberRoster
             .GetTroopRoster()
-            .Where(element => !element.Character.IsHero)
+            .Where(element => element.Character is not null && !element.Character.IsHero)
             .Sum(element => element.Character.Tier * element.Number);
 
         try
         {
             UpgradeReadyTroopsMethod.Invoke(behavior, [party.Party]);
         }
-        catch (TargetInvocationException)
+        catch (Exception ex) when (ex is TargetInvocationException
+            or ArgumentException
+            or TargetParameterCountException
+            or MemberAccessException)
         {
             return 0;
         }
 
         int powerAfter = party.MemberRoster
             .GetTroopRoster()
-            .Where(element => !element.Character.IsHero)
+            .Where(element => element.Character is not null && !element.Character.IsHero)
             .Sum(element => element.Character.Tier * element.Number);
 
         return Math.Max(0, powerAfter - powerBefore);

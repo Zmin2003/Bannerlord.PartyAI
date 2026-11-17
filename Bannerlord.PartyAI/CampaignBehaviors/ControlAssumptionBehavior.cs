@@ -33,10 +33,10 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
     public override void SyncData(IDataStore dataStore)
     {
         dataStore.SyncData("_assumingDirectControl", ref _assumingDirectControl);
+        // An old save without this key loads it as null; every command
+        // path below enumerates or clears the list.
+        _assumingDirectControl ??= new();
     }
-
-    public bool IsUnderControlAssumption(MobileParty? party)
-        => party is not null && _assumingDirectControl.Contains(party);
 
     public bool IsKeyCombinationDown()
     {
@@ -51,7 +51,7 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
 
     public void OpenPopup()
     {
-        if (IsPopupOpen)
+        if (IsPopupOpen || Campaign.Current is null)
         {
             return;
         }
@@ -66,7 +66,7 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
             .Where(m => SubModule.PartySettingsManager.IsHeroManageable(m.LeaderHero)
                 && IsWithinSeeingRange(m)
                 && !IsInAnothersArmy(m))
-            .OrderByDescending(m => m.ActualClan.Equals(Clan.PlayerClan))
+            .OrderByDescending(m => m.ActualClan?.Equals(Clan.PlayerClan) == true)
             .ThenBy(m => m.Name?.ToString())
             .Select(ConvertToInquiryElement)
             .ToList();
@@ -91,12 +91,20 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
                     }
                 }
                 IsPopupOpen = false;
-                Campaign.Current.TimeControlMode = mode;
+                // The campaign can be gone by the time the popup closes
+                // (save switch / back to main menu).
+                if (Campaign.Current is not null)
+                {
+                    Campaign.Current.TimeControlMode = mode;
+                }
             },
             negativeAction: results =>
             {
                 IsPopupOpen = false;
-                Campaign.Current.TimeControlMode = mode;
+                if (Campaign.Current is not null)
+                {
+                    Campaign.Current.TimeControlMode = mode;
+                }
             },
             isSeachAvailable: true)
         );
@@ -112,7 +120,9 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
         // Only react when:
         //  - Command key is held
         //  - This order is coming from the MAIN PARTY
-        if (!Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey)
+        if (party is null
+            || MobileParty.MainParty is null
+            || !Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey)
             || party != MobileParty.MainParty)
         {
             return;
@@ -165,7 +175,10 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
         MobileParty party,
         MobileParty target)
     {
-        if (!Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey)
+        if (party is null
+            || target is null
+            || MobileParty.MainParty is null
+            || !Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey)
             || party != MobileParty.MainParty)
         {
             return;
@@ -233,7 +246,10 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
         MobileParty party,
         Settlement settlement)
     {
-        if (!Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey) ||
+        if (party is null
+            || settlement is null
+            || MobileParty.MainParty is null
+            || !Input.IsKeyDown(SubModule.PartySettingsManager.CommandPartiesKey) ||
             party != MobileParty.MainParty)
         {
             return;
@@ -306,9 +322,7 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
                         false
                     );
 
-                    // If your OrderType enum has a VisitSettlement value,
-                    // swap this to that to perfectly match original behavior.
-                    settings.SetOrder(PartyAiOrderType.DefendSettlement, settlement);
+                    settings.SetOrder(PartyAiOrderType.VisitSettlement, settlement);
                 }
             }
         }
@@ -347,8 +361,13 @@ internal class ControlAssumptionBehavior : CampaignBehaviorBase
 
     private static bool IsWithinSeeingRange(MobileParty mobileParty)
     {
-        var distance = mobileParty.GetPosition2D.Distance(MobileParty.MainParty.GetPosition2D);
-        return distance <= MobileParty.MainParty.SeeingRange;
+        if (MobileParty.MainParty is not MobileParty mainParty)
+        {
+            return false;
+        }
+
+        var distance = mobileParty.GetPosition2D.Distance(mainParty.GetPosition2D);
+        return distance <= mainParty.SeeingRange;
     }
 
     private static bool IsInAnothersArmy(MobileParty mobileParty)

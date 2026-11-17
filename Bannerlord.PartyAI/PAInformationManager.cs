@@ -43,7 +43,15 @@ internal class PAInformationManager : GlobalLayer
         {
             foreach (string cat in categories)
             {
-                SpriteCategory category = UIResourceManager.SpriteData.SpriteCategories[cat];
+                // A renamed or removed category must not keep the whole
+                // panel from opening; skip it instead.
+                if (cat is null
+                    || !UIResourceManager.SpriteData.SpriteCategories.TryGetValue(cat, out SpriteCategory category)
+                    || category is null)
+                {
+                    continue;
+                }
+
                 category.Load(UIResourceManager.ResourceContext, UIResourceManager.ResourceDepot);
                 _spriteCategories.Add(category);
             }
@@ -78,7 +86,7 @@ internal class PAInformationManager : GlobalLayer
             if (_movie == null)
             {
                 UnloadSpriteCategories();
-                GameStateManager.Current.UnregisterActiveStateDisableRequest(this);
+                GameStateManager.Current?.UnregisterActiveStateDisableRequest(this);
                 MBCommon.UnPauseGameEngine();
             }
             UnloadSpriteCategories();
@@ -218,7 +226,7 @@ internal class PAInformationManager : GlobalLayer
         PartyAiEntitySettings garrisonSettings,
         Action callback)
     {
-        if (!CheckContext()) { return; }
+        if (!CheckContext() || settlement is null) { return; }
         TownManagementSettlementSettings townSettings = SubModule.TownManagementBehavior.SettingsSnapshot(settlement);
         _layer2.LoadMovie("PartyAITownOptions", new PartyAITownOptionsVM(settlement, garrisonSettings, townSettings, () =>
         {

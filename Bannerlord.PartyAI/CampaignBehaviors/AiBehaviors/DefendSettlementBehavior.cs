@@ -124,7 +124,7 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
             return false;
         }
 
-        var mapEvent = siegeEvent.BesiegerCamp.LeaderParty.MapEvent;
+        var mapEvent = siegeEvent.BesiegerCamp?.LeaderParty?.MapEvent;
         return mapEvent != null
             && (mapEvent.IsBlockade || mapEvent.IsBlockadeSallyOut);
     }

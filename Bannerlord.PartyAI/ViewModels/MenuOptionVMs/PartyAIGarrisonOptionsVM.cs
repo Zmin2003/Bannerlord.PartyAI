@@ -8,16 +8,12 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 
-public class PartyAIGarrisonOptionsVM : ViewModel
+public class PartyAIGarrisonOptionsVM : PartyOptionsVMBase
 {
-    private readonly Action _onClosePartyOptions;
-    private readonly PartyAiEntitySettings _settings;
-
     public PartyAIGarrisonOptionsVM(PartyAiEntitySettings settings, Action callback)
+        : base(settings, callback)
     {
-        _settings = settings;
-
-        if (_settings.Settlement != null)
+        if (Settings.Settlement != null)
         {
             TitleText = new TextObject("{=PAI5VM6usUh}Edit Garrison Options for {SETTLEMENT}")
                 .SetTextVariable("SETTLEMENT", settings.Settlement?.Name ?? TextObject.GetEmpty())
@@ -30,8 +26,6 @@ public class PartyAIGarrisonOptionsVM : ViewModel
 
         MaxTroopTierDropdown = new(settings.MaxTroopTier);
 
-        _onClosePartyOptions = callback;
-
         RefreshValues();
     }
 
@@ -42,15 +36,8 @@ public class PartyAIGarrisonOptionsVM : ViewModel
     [DataSourceProperty] public string MaxTroopTierText => new TextObject("{=PAIn4UJJg3a}Max Troop Tier").ToString();
     [DataSourceProperty] public HintViewModel MaxTroopTierHint => new(new TextObject("{=PAIKeTFa2PX}Maximum troop tier to upgrade troops to. If you lower this setting while there are higher tier troops in the party, they will be downgraded."));
 
-    public void AcceptEditPartyOptions()
+    protected override void ApplyToSettings()
     {
-        _settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem.Max;
-
-        _onClosePartyOptions?.Invoke();
-    }
-
-    public void CancelEditPartyOptions()
-    {
-        _onClosePartyOptions?.Invoke();
+        Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
     }
 }

@@ -71,7 +71,7 @@ internal class MobilePartyAiPatches
                 if (target == ____mobileParty)
                     continue;
 
-                if (!target.IsActive || target.IsMainParty || target.IsDisbanding)
+                if (!target.IsActive || target.IsMainParty || target.IsDisbanding || target.Party is null)
                     continue;
 
                 if (target.CurrentSettlement != null)

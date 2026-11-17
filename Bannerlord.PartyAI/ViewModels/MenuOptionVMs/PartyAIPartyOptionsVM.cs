@@ -12,10 +12,8 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 
-public class PartyAIPartyOptionsVM : ViewModel
+public class PartyAIPartyOptionsVM : PartyOptionsVMBase
 {
-    private readonly Action _onClosePartyOptions;
-    private readonly PartyAiEntitySettings _settings;
     private int _buyHorsesBudget;
     private readonly PartyAiOrder? _currentFallbackOrder;
     private float _autoRecruitmentPercentage;
@@ -23,37 +21,36 @@ public class PartyAIPartyOptionsVM : ViewModel
     private float _patrolRadius;
 
     public PartyAIPartyOptionsVM(PartyAiEntitySettings settings, Action callback)
+        : base(settings, callback)
     {
-        _settings = settings;
-
-        if (_settings.Hero != null)
+        if (Settings.Hero != null)
         {
-            TitleText = new TextObject("{=PAIANrHs1Zb}Edit Party Options for {HERO}'s party").SetTextVariable("HERO", _settings.Hero.Name.ToString()).ToString();
+            TitleText = new TextObject("{=PAIANrHs1Zb}Edit Party Options for {HERO}'s party").SetTextVariable("HERO", Settings.Hero.Name?.ToString() ?? string.Empty).ToString();
         }
         else
         {
             TitleText = new TextObject("{=PAIgiGgAlAm}Edit Party Options").ToString();
         }
 
-        AllowJoinArmiesToggle = new PartyAIOptionToggleVM(new TextObject("{=PAClaZBMEprx}May Join Armies"), _settings.AllowJoinArmies, new TextObject("{=PAD5Oih6uaW}Allow this party to join kingdom armies. Even with this setting disabled the party will be allowed to join your army."));
-        AllowDonateTroopsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAhInSCxPlc}May Donate Troops To Garrisons"), _settings.AllowDonateTroops, new TextObject("{=PAIYcYomRnV}Allow this party to donate troops to friendly garrisons."));
-        AllowTakeTroopsFromSettlementToggle = new PartyAIOptionToggleVM(new TextObject("{=PAhQoukaUbN}May Take Troops From Settlements"), _settings.AllowTakeTroopsFromSettlement, new TextObject("{=PAIRCSZxGNl}Allow this party to take troops from your garrisons."));
-        AllowSiegingToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIJB8EuhJN}May Besiege"), _settings.AllowSieging, new TextObject("{=PAIHANhrppA}Allow this party to besiege towns and castles. If disabled, parties will leave armies that are sieging, refunding the influence to the army leader."));
-        AllowRaidVillagesToggle = new PartyAIOptionToggleVM(new TextObject("{=PArB6kGmInk}May Raid Villages"), _settings.AllowRaidVillages, new TextObject("{=PAIG8Ela5BJ}Allow this party to raid hostile villages. If disabled, parties will leave armies that are raiding, refunding the influence to the army leader."));
-        AllowLordPrisonersToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIv3zQDvLn}May Take Lords Prisoner"), _settings.AllowLordPrisoners, new TextObject("{=PAIgE8T3Qxh}Allow this party to take enemy lords prisoner after battle. If disabled, parties will release captured lords."));
-        AllowRecruitmentToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIBMzCXm1l}May Recruit Troops"), _settings.AllowRecruitment, new TextObject("{=PAIhSoz6d1X}Allow this party to recruit troops. If you disable this setting, you will have to supply the party with troops manually. If you do not, you can expect the AI to behave stupidly."));
-        RecruitFromEnemySettlementsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIY2oX1c1Y}Recruit From Enemy Settlements"), _settings.RecruitFromEnemySettlements, new TextObject("{=PAIu0g5Z5Yk}Allow this party to recruit troops from enemy settlements. This can be useful for parties that are operating behind enemy lines, but is also risky."));
-        BuyHorsesToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIWXzJxqgi}Buy Horses"), _settings.BuyHorses, new TextObject("{=PAIK3xNilPb}Buy enough horses to mount your troops on foot in order to increase movement speed. If you set the budget to zero, this will still prevent unncessary selling of horses. Please note that some horse types do not count towards the speed bonus, like Sumpter Horses in native. This feature won't treat a horse as providing a speed bonus unless the game treats it that way in native or whatever overhaul you play."));
-        RecruitmentToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIpTraw5lq}Recruit when below "), _settings.AutoRecruitment, new TextObject("{=PAIMah8wd6z}Automatically set an order to go recruiting when party is below X% of it's max party size. The order will only be added if there is not an existing order to recruit troops in the queue and you are not directly commanding the party."));
-        DismissUnwantedTroopsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIQVkiTiSf}Dismiss unwanted troops when above "), _settings.DismissUnwantedTroops, new TextObject("{=PAIrFBBz1kW}Dismiss troops that either don't fit your party template or don't fit your chosen party composition percentages. This will only happen when aboved the specified party size percentage so that the party won't leave itself vulnerable."));
-        _buyHorsesBudget = _settings.BuyHorsesBudget;
+        AllowJoinArmiesToggle = new PartyAIOptionToggleVM(new TextObject("{=PAClaZBMEprx}May Join Armies"), Settings.AllowJoinArmies, new TextObject("{=PAD5Oih6uaW}Allow this party to join kingdom armies. Even with this setting disabled the party will be allowed to join your army."));
+        AllowDonateTroopsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAhInSCxPlc}May Donate Troops To Garrisons"), Settings.AllowDonateTroops, new TextObject("{=PAIYcYomRnV}Allow this party to donate troops to friendly garrisons."));
+        AllowTakeTroopsFromSettlementToggle = new PartyAIOptionToggleVM(new TextObject("{=PAhQoukaUbN}May Take Troops From Settlements"), Settings.AllowTakeTroopsFromSettlement, new TextObject("{=PAIRCSZxGNl}Allow this party to take troops from your garrisons."));
+        AllowSiegingToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIJB8EuhJN}May Besiege"), Settings.AllowSieging, new TextObject("{=PAIHANhrppA}Allow this party to besiege towns and castles. If disabled, parties will leave armies that are sieging, refunding the influence to the army leader."));
+        AllowRaidVillagesToggle = new PartyAIOptionToggleVM(new TextObject("{=PArB6kGmInk}May Raid Villages"), Settings.AllowRaidVillages, new TextObject("{=PAIG8Ela5BJ}Allow this party to raid hostile villages. If disabled, parties will leave armies that are raiding, refunding the influence to the army leader."));
+        AllowLordPrisonersToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIv3zQDvLn}May Take Lords Prisoner"), Settings.AllowLordPrisoners, new TextObject("{=PAIgE8T3Qxh}Allow this party to take enemy lords prisoner after battle. If disabled, parties will release captured lords."));
+        AllowRecruitmentToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIBMzCXm1l}May Recruit Troops"), Settings.AllowRecruitment, new TextObject("{=PAIhSoz6d1X}Allow this party to recruit troops. If you disable this setting, you will have to supply the party with troops manually. If you do not, you can expect the AI to behave stupidly."));
+        RecruitFromEnemySettlementsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIY2oX1c1Y}Recruit From Enemy Settlements"), Settings.RecruitFromEnemySettlements, new TextObject("{=PAIu0g5Z5Yk}Allow this party to recruit troops from enemy settlements. This can be useful for parties that are operating behind enemy lines, but is also risky."));
+        BuyHorsesToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIWXzJxqgi}Buy Horses"), Settings.BuyHorses, new TextObject("{=PAIK3xNilPb}Buy enough horses to mount your troops on foot in order to increase movement speed. If you set the budget to zero, this will still prevent unncessary selling of horses. Please note that some horse types do not count towards the speed bonus, like Sumpter Horses in native. This feature won't treat a horse as providing a speed bonus unless the game treats it that way in native or whatever overhaul you play."));
+        RecruitmentToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIpTraw5lq}Recruit when below "), Settings.AutoRecruitment, new TextObject("{=PAIMah8wd6z}Automatically set an order to go recruiting when party is below X% of it's max party size. The order will only be added if there is not an existing order to recruit troops in the queue and you are not directly commanding the party."));
+        DismissUnwantedTroopsToggle = new PartyAIOptionToggleVM(new TextObject("{=PAIQVkiTiSf}Dismiss unwanted troops when above "), Settings.DismissUnwantedTroops, new TextObject("{=PAIrFBBz1kW}Dismiss troops that either don't fit your party template or don't fit your chosen party composition percentages. This will only happen when aboved the specified party size percentage so that the party won't leave itself vulnerable."));
+        _buyHorsesBudget = Settings.BuyHorsesBudget;
         MaxTroopTierDropdown = new(settings.MaxTroopTier);
-        _currentFallbackOrder = _settings.FallbackOrder;
-        _autoRecruitmentPercentage = _settings.AutoRecruitmentPercentage;
-        _dismissUnwantedTroopsPercentage = _settings.DismissUnwantedTroopsPercentage;
-        _patrolRadius = _settings.PatrolRadius;
-        AutomationLevelDropdown = new(_settings.SettlementAutomation);
-        ShowAiOptions = _settings.Hero != Hero.MainHero;
+        _currentFallbackOrder = Settings.FallbackOrder;
+        _autoRecruitmentPercentage = Settings.AutoRecruitmentPercentage;
+        _dismissUnwantedTroopsPercentage = Settings.DismissUnwantedTroopsPercentage;
+        _patrolRadius = Settings.PatrolRadius;
+        AutomationLevelDropdown = new(Settings.SettlementAutomation);
+        ShowAiOptions = Settings.Hero != Hero.MainHero;
 
         if (!ShowAiOptions)
         {
@@ -77,7 +74,6 @@ public class PartyAIPartyOptionsVM : ViewModel
             DismissUnwantedTroopsToggle.Hint = new(new("{=PAIh3IMyAgt}It doesn't make sense to dismiss troops when troop conversion is enabled--they can be converted into whatever troop you want."));
         }
 
-        _onClosePartyOptions = callback;
 
         RefreshValues();
     }
@@ -113,9 +109,9 @@ public class PartyAIPartyOptionsVM : ViewModel
     [DataSourceProperty] public HintViewModel PatrolRadiusHint => new(new TextObject("{=PAIMaf6ECHe}Change radius for patrol orders. You'll just have to play with it and find a value that gives you the results you want. Percentage is a percentage of the default radius."));
     [DataSourceProperty] public string FallbackOrderLabel => new TextObject("{=PAIqGqAFj9G}Fallback Order: ").ToString();
     [DataSourceProperty] public HintViewModel FallbackOrderHint => new(new TextObject("{=PAIDJ1aQnLC}Order to issue when the party is not in an army and has no current order."));
-    [DataSourceProperty] public string FallbackOrder => OrderVerbalizer.GetStatusText(_settings.FallbackOrder).ToString();
+    [DataSourceProperty] public string FallbackOrder => OrderVerbalizer.GetStatusText(Settings.FallbackOrder).ToString();
 
-    private void ChangeFallbackOrder() => CreateOrder.Create(_settings, () => OnPropertyChanged("FallbackOrder"), true);
+    private void ChangeFallbackOrder() => CreateOrder.Create(Settings, () => OnPropertyChanged("FallbackOrder"), true);
 
     public void EditRecruitmentPercentage()
     {
@@ -165,46 +161,43 @@ public class PartyAIPartyOptionsVM : ViewModel
         OnPropertyChanged("PatrolRadiusText");
     }
 
-    public void AcceptEditPartyOptions()
+    protected override void ApplyToSettings()
     {
-        _settings.AllowJoinArmies = AllowJoinArmiesToggle.IsSelected;
-        _settings.AllowDonateTroops = AllowDonateTroopsToggle.IsSelected;
-        _settings.AllowTakeTroopsFromSettlement = AllowTakeTroopsFromSettlementToggle.IsSelected;
-        _settings.AllowSieging = AllowSiegingToggle.IsSelected;
-        _settings.AllowRaidVillages = AllowRaidVillagesToggle.IsSelected;
-        _settings.AllowLordPrisoners = AllowLordPrisonersToggle.IsSelected;
-        _settings.AllowRecruitment = AllowRecruitmentToggle.IsSelected;
-        _settings.RecruitFromEnemySettlements = RecruitFromEnemySettlementsToggle.IsSelected;
-        _settings.BuyHorses = BuyHorsesToggle.IsSelected;
-        _settings.BuyHorsesBudget = _buyHorsesBudget;
-        _settings.AutoRecruitmentPercentage = _autoRecruitmentPercentage;
-        _settings.AutoRecruitment = RecruitmentToggle.IsSelected;
-        _settings.DismissUnwantedTroopsPercentage = _dismissUnwantedTroopsPercentage;
-        _settings.DismissUnwantedTroops = DismissUnwantedTroopsToggle.IsSelected;
-        _settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem.Max;
-        _settings.PatrolRadius = _patrolRadius;
-        _settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem.Level;
+        Settings.AllowJoinArmies = AllowJoinArmiesToggle.IsSelected;
+        Settings.AllowDonateTroops = AllowDonateTroopsToggle.IsSelected;
+        Settings.AllowTakeTroopsFromSettlement = AllowTakeTroopsFromSettlementToggle.IsSelected;
+        Settings.AllowSieging = AllowSiegingToggle.IsSelected;
+        Settings.AllowRaidVillages = AllowRaidVillagesToggle.IsSelected;
+        Settings.AllowLordPrisoners = AllowLordPrisonersToggle.IsSelected;
+        Settings.AllowRecruitment = AllowRecruitmentToggle.IsSelected;
+        Settings.RecruitFromEnemySettlements = RecruitFromEnemySettlementsToggle.IsSelected;
+        Settings.BuyHorses = BuyHorsesToggle.IsSelected;
+        Settings.BuyHorsesBudget = _buyHorsesBudget;
+        Settings.AutoRecruitmentPercentage = _autoRecruitmentPercentage;
+        Settings.AutoRecruitment = RecruitmentToggle.IsSelected;
+        Settings.DismissUnwantedTroopsPercentage = _dismissUnwantedTroopsPercentage;
+        Settings.DismissUnwantedTroops = DismissUnwantedTroopsToggle.IsSelected;
+        Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
+        Settings.PatrolRadius = _patrolRadius;
+        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem.Level;
 
-        if (_currentFallbackOrder != _settings.FallbackOrder
-            && _settings.FallbackOrder is PartyAiOrder fallbackOrder
-            && (_settings.Order == _currentFallbackOrder || !_settings.HasActiveOrder))
+        if (_currentFallbackOrder != Settings.FallbackOrder
+            && Settings.FallbackOrder is PartyAiOrder fallbackOrder
+            && (Settings.Order == _currentFallbackOrder || !Settings.HasActiveOrder))
         {
-            if (_settings.Hero?.PartyBelongedTo != null && _settings.Hero.PartyBelongedTo.Army == null)
+            if (Settings.Hero?.PartyBelongedTo != null && Settings.Hero.PartyBelongedTo.Army == null)
             {
-                _settings.SetOrder(fallbackOrder.Behavior, fallbackOrder.Target);
+                Settings.SetOrder(fallbackOrder.Behavior, fallbackOrder.Target);
             }
         }
-
-        _onClosePartyOptions?.Invoke();
     }
 
-    public void CancelEditPartyOptions()
+    protected override void OnCancelEditPartyOptions()
     {
         // revert to original order if we're cancelling
         if (_currentFallbackOrder is not null)
         {
-            _settings.SetFallbackOrder(_currentFallbackOrder.Behavior, _currentFallbackOrder.Target);
+            Settings.SetFallbackOrder(_currentFallbackOrder.Behavior, _currentFallbackOrder.Target);
         }
-        _onClosePartyOptions?.Invoke();
     }
 }

@@ -268,6 +268,11 @@ public class PartyAiEntitySettings
 
     internal void CopyOptionsFrom(PartyAiEntitySettings settings)
     {
+        if (settings is null)
+        {
+            return;
+        }
+
         AllowJoinArmies = settings.AllowJoinArmies;
         AllowDonateTroops = settings.AllowDonateTroops;
         AllowTakeTroopsFromSettlement = settings.AllowTakeTroopsFromSettlement;
@@ -319,6 +324,7 @@ public class PartyAiEntitySettings
         {
             Composition = new PartyComposition(template.RecommendedComposition);
         }
+        Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
         Composition.ApplyTemplate(template, out _);
 
         // Only affect recruiting targets

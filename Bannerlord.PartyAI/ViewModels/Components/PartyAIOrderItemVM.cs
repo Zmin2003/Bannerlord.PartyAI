@@ -18,6 +18,9 @@ public class PartyAIOrderItemVM : ViewModel
         _order = order;
         OrderType = OrderVerbalizer.GetCommandText(order).ToString();
         _settings = settings;
+        // A deserialized settings object can hold a null queue; the
+        // CanMoveDown/DeleteOrder/MoveUp/MoveDown paths all read it.
+        _settings.OrderQueue ??= new();
         _refreshCallback = refreshCallback;
     }
 
@@ -50,6 +53,13 @@ public class PartyAIOrderItemVM : ViewModel
             return;
         }
         int index = _settings.OrderQueue.IndexOf(_order);
+        if (index < 0)
+        {
+            // The order left the queue while the panel was open (e.g. a
+            // game tick completed it); refresh instead of RemoveAt(-1).
+            _refreshCallback?.Invoke();
+            return;
+        }
         if (index == 0)
         {
             _settings.OrderQueue.RemoveAt(index);
@@ -73,6 +83,13 @@ public class PartyAIOrderItemVM : ViewModel
         else
         {
             int index = _settings.OrderQueue.IndexOf(_order);
+            if (index < 0)
+            {
+                // The order left the queue while the panel was open (e.g. a
+                // game tick completed it); refresh instead of RemoveAt(-1).
+                _refreshCallback?.Invoke();
+                return;
+            }
 
             if (index == _settings.OrderQueue.Count - 1)
             {

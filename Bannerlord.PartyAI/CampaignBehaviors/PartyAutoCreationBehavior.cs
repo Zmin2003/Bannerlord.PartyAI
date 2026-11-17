@@ -90,7 +90,7 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
     {
         _autoCreateClanParties = autoCreateClanParties;
         _autoCreateClanPartiesMax = autoCreateClanPartiesMax;
-        _autoCreateClanPartiesRoster = autoCreateClanPartiesRoster;
+        _autoCreateClanPartiesRoster = autoCreateClanPartiesRoster ?? new();
         _autoCreateClanCaravans = autoCreateClanCaravans;
         _autoCreateClanCaravansMax = Math.Max(0, autoCreateClanCaravansMax);
         _autoCreateClanCaravansGoldReserve = Math.Max(0, autoCreateClanCaravansGoldReserve);
@@ -109,8 +109,10 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
         for (int i = _autoCreateClanPartiesRoster.Count - 1; i >= 0; i--)
         {
             var hero = _autoCreateClanPartiesRoster[i];
-            
-            if (hero.IsDead || hero.IsDisabled)
+
+            // A null entry can come from a corrupt save (hero failed to
+            // resolve); drop it instead of crashing the daily tick.
+            if (hero is null || hero.IsDead || hero.IsDisabled)
             {
                 _autoCreateClanPartiesRoster.RemoveAt(i);
             }
@@ -190,11 +192,6 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
 
     private void ImplementAutoCreateClanCaravan()
     {
-        if (_autoCreateClanCaravans)
-        {
-            SubModule.PartySettingsManager.ManageCaravans = true;
-        }
-
         if (!_autoCreateClanCaravans
             || MobileParty.MainParty?.MapEvent is not null
             || MobileParty.MainParty?.CurrentSettlement is not Settlement settlement
@@ -215,6 +212,7 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
 
         Hero? leader = MobileParty.MainParty.MemberRoster
             .GetTroopRoster()
+            .Where(element => element.Character is not null)
             .Select(element => element.Character.HeroObject)
             .Where(hero => hero is not null
                 && hero != Hero.MainHero

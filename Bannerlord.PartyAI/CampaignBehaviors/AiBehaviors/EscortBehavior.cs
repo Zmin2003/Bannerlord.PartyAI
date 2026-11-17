@@ -34,7 +34,7 @@ public class EscortBehavior : PartyOrderBehaviorBase
             return;
         }
 
-        party.Ai.SetInitiative(0f, 0.33f, 2f);
+        party.Ai?.SetInitiative(0f, 0.33f, 2f);
     }
 
     private bool ShouldContinueExecutingOrder(

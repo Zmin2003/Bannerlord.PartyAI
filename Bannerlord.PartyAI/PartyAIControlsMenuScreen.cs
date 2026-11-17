@@ -33,7 +33,13 @@ public class PartyAIControlsMenuScreen : ScreenBase, IGameStateListener
 
         foreach (string cat in new string[] { "ui_clan", "ui_kingdom", "ui_mplobby", "ui_characterdeveloper", "ui_partyscreen" })
         {
-            SpriteCategory category = spriteData.SpriteCategories[cat];
+            // A renamed or removed category must not keep the control
+            // panel from opening; skip it instead.
+            if (!spriteData.SpriteCategories.TryGetValue(cat, out SpriteCategory category) || category is null)
+            {
+                continue;
+            }
+
             category.Load(resourceContext, uIResourceDepot);
             _spriteCategories.Add(category);
         }

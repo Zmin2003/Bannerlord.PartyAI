@@ -87,6 +87,17 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             }
         }
 
+        // The five default settings are not part of AllSettings(), so
+        // repair their deserialized fields too (old saves can leave
+        // Composition null, which crashes the copy constructor when a
+        // new hero first gets settings or the defaults screen opens).
+        foreach (PartyAiEntitySettings settings in DefaultSettings())
+        {
+            settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
+            settings.FilteredSettlements ??= new();
+            settings.OrderQueue ??= new();
+        }
+
         BuiltinTemplateCatalog.EnsureBuiltInTemplates(this);
     }
 
@@ -98,10 +109,11 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             item.ResetBudgets();
         }
 
-        // cleanup dead heroes
+        // cleanup dead heroes (a null value can come from a corrupt
+        // save; SyncData drops those entries, this guards the gap)
         foreach (KeyValuePair<Hero, PartyAiEntitySettings> item in _partySettings.AsEnumerable().Reverse())
         {
-            if (item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
+            if (item.Value is null || item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
             {
                 _partySettings.Remove(item.Key);
             }
@@ -109,9 +121,21 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
         foreach (KeyValuePair<Hero, PartyAiEntitySettings> item in _caravanSettings.AsEnumerable().Reverse())
         {
-            if (item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
+            if (item.Value is null || item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
             {
                 _caravanSettings.Remove(item.Key);
+            }
+        }
+
+        // Cleanup garrison settings for settlements we no longer manage
+        // (lost to another faction, or no longer player/ruling-clan
+        // owned). Settings() recreates entries from defaults on demand,
+        // so removing them only drops stale saved data.
+        foreach (Settlement settlement in _garrisonSettings.Keys.ToList())
+        {
+            if (!IsGarrisonManageable(settlement))
+            {
+                _garrisonSettings.Remove(settlement);
             }
         }
     }
@@ -139,6 +163,16 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
     }
 
     internal List<PAICustomTemplate> AllTemplates => _partyTemplates.ToList();
+
+    internal void RemoveGarrisonSettings(Settlement? settlement)
+    {
+        if (settlement is null)
+        {
+            return;
+        }
+
+        _garrisonSettings.Remove(settlement);
+    }
 
     internal bool HasActiveOrder(Hero? h) => Settings(h).HasActiveOrder;
     internal bool IsUniqueTemplateName(string name)
@@ -223,8 +257,6 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
         return _partySettings[hero];
     }
-
-    internal bool IsAIHeroManageable(Hero? hero) => !IsLeadingCaravan(hero) && hero?.Clan != null && hero.Clan != Clan.PlayerClan && !hero.Clan.IsBanditFaction && hero.Occupation == Occupation.Lord;
 
     internal bool IsManageable(Hero? hero) => IsHeroManageable(hero) || IsCaravanManageable(hero);
 
@@ -322,6 +354,26 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         _garrisonSettings ??= new Dictionary<Settlement, PartyAiEntitySettings>();
         _caravanSettings ??= new Dictionary<Hero, PartyAiEntitySettings>();
         _partyTemplates ??= new List<PAICustomTemplate>();
+
+        // Drop entries whose value failed to deserialize (old/corrupt
+        // saves); every later loop dereferences the values, same as
+        // TownManagementBehavior.SyncData does for its dictionaries.
+        foreach (Hero key in _partySettings.Where(s => s.Value is null).Select(s => s.Key).ToList())
+        {
+            _partySettings.Remove(key);
+        }
+
+        foreach (Hero key in _caravanSettings.Where(s => s.Value is null).Select(s => s.Key).ToList())
+        {
+            _caravanSettings.Remove(key);
+        }
+
+        foreach (Settlement key in _garrisonSettings.Where(s => s.Value is null).Select(s => s.Key).ToList())
+        {
+            _garrisonSettings.Remove(key);
+        }
+
+        _partyTemplates.RemoveAll(template => template is null);
 
         // set default fallback values here
         if (!dataStore.SyncData("AllowTroopConversion", ref AllowTroopConversion) && dataStore.IsLoading)
@@ -454,12 +506,28 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             _battleAutomationVersion = 0;
         }
 
+        // A stored null value leaves the field null (the fallback above
+        // only covers a missing key), so guard the whole object too.
+        _defaultClanPartySettings ??= new();
+        _defaultClanCaravanSettings ??= new();
+        _defaultClanGarrisonSettings ??= new();
+        _defaultKingdomPartySettings ??= new();
+        _defaultKingdomGarrisonSettings ??= new();
+
         _playerPartySettings ??= new PartyAiEntitySettings(_defaultClanPartySettings, Hero.MainHero);
 
         foreach (PartyAiEntitySettings settings in AllSettings())
         {
             settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
             settings.Composition.ApplyTemplate(settings.PartyTemplate, out _);
+        }
+
+        // AllSettings() does not include the five default settings.
+        foreach (PartyAiEntitySettings settings in DefaultSettings())
+        {
+            settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
+            settings.OrderQueue ??= new();
+            settings.FilteredSettlements ??= new();
         }
     }
 

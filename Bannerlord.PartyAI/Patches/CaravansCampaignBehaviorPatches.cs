@@ -27,7 +27,7 @@ internal class CaravansCampaignBehaviorPatches
         }
 
         PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leader);
-        if (!settings.FilterSettlements || settings.FilteredSettlements?.Count < 2)
+        if (!settings.FilterSettlements || settings.FilteredSettlements?.Count == 0)
         {
             return;
         }

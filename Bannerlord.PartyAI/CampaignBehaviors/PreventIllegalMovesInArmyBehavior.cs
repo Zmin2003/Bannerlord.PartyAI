@@ -14,6 +14,11 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
 
     private void OnHourlyTickParty(MobileParty party)
     {
+        if (party is null)
+        {
+            return;
+        }
+
         var army = party.Army;
         var hero = party.LeaderHero;
         if (army is null || !SubModule.PartySettingsManager.IsHeroManageable(hero))
@@ -35,7 +40,7 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
 
     private static bool ShouldLeaveArmy(Army army, PartyAiEntitySettings settings)
     {
-        if (army.LeaderParty.LeaderHero == Hero.MainHero)
+        if (army.LeaderParty?.LeaderHero == Hero.MainHero)
         {
             return false;
         }
@@ -55,9 +60,17 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
 
     private static void RefundInfluence(MobileParty party)
     {
-        int influence = Campaign.Current.Models.ArmyManagementCalculationModel
-            .CalculatePartyInfluenceCost(party.Army.LeaderParty, party);
-        ChangeClanInfluenceAction.Apply(party.Army.LeaderParty.LeaderHero.Clan, influence);
+        MobileParty? leaderParty = party?.Army?.LeaderParty;
+        Hero? leaderHero = leaderParty?.LeaderHero;
+        var model = Campaign.Current?.Models?.ArmyManagementCalculationModel;
+        if (party is null || leaderParty is null || leaderHero?.Clan is null || model is null)
+        {
+            return;
+        }
+
+        int influence = model
+            .CalculatePartyInfluenceCost(leaderParty, party);
+        ChangeClanInfluenceAction.Apply(leaderHero.Clan, influence);
     }
 
     private static bool IsArmyRaiding(Army army)

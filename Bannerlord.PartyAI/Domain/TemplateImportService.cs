@@ -141,7 +141,7 @@ internal static class TemplateImportService
         }
 
         string sourceId = CreateSourceId(sourceUrl);
-        if (SubModule.PartySettingsManager.AllTemplates.Any(template => template.SourceId == sourceId))
+        if (SubModule.PartySettingsManager.AllTemplates.Any(template => template?.SourceId == sourceId))
         {
             return TemplateImportResult.Failed("This online template has already been imported.");
         }
@@ -161,7 +161,9 @@ internal static class TemplateImportService
         }
 
         Dictionary<string, CharacterObject> characters = CharacterObject.All
-            .Where(character => character is not null && !character.IsHero)
+            // A null StringId cannot be a dictionary key; drop such troops
+            // instead of letting ToDictionary throw.
+            .Where(character => character is not null && !character.IsHero && character.StringId is not null)
             .GroupBy(character => character.StringId, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 

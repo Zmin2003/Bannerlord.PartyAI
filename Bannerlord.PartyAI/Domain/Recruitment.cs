@@ -73,7 +73,12 @@ public static class Recruitment
         }
 
         var troopRoster = party.MemberRoster.GetTroopRoster();
-        var simplifiedRoster = troopRoster.ConvertAll(element => SimplifyRosterElement(element, template));
+        // Roster elements whose Character failed to resolve come back
+        // null; drop them before SimplifyRosterElement dereferences one.
+        var simplifiedRoster = troopRoster
+            .Where(element => element.Character is not null)
+            .Select(element => SimplifyRosterElement(element, template))
+            .ToList();
 
         foreach (var element in simplifiedRoster)
         {
@@ -131,10 +136,6 @@ public static class Recruitment
         resultComposition[FormationClass.Cavalry] /= total;
         resultComposition[FormationClass.HorseArcher] /= total;
 
-        /*PartyCompositionObect comp2 = comp.Clone();
-        comp2.Scale(100);
-        TaleWorlds.Library.InformationManager.DisplayMessage(new(party.Name.ToString() + " Comp: I:" + ((int)comp2.Infantry).ToString() + "%, R:" + ((int)comp2.Ranged).ToString() + "%, C:" + ((int)comp2.Cavalry).ToString() + "%, H:" + ((int)comp2.HorseArcher).ToString() + "%", TaleWorlds.Library.Colors.Blue));*/
-
         return resultComposition;
     }
 
@@ -179,8 +180,13 @@ public static class Recruitment
 
         characters = characters.Distinct().ToList();
 
-        // check that it's a valid troop by running it through the encyclopedia 
-        EncyclopediaPage pageOf = Campaign.Current.EncyclopediaManager.GetPageOf(typeof(CharacterObject));
+        // check that it's a valid troop by running it through the encyclopedia
+        EncyclopediaPage? pageOf = Campaign.Current?.EncyclopediaManager?.GetPageOf(typeof(CharacterObject));
+        if (pageOf is null)
+        {
+            return results;
+        }
+
         foreach (CharacterObject c in characters.OrderBy(co => co.Culture?.StringId))
         {
             if (pageOf.IsValidEncyclopediaItem(c))
@@ -216,17 +222,28 @@ public static class Recruitment
 
     public static List<NotableVolunteer> CollectEligibleVolunteers(MobileParty mobileParty, Settlement settlement, PartyAiEntitySettings settings, PartyComposition partyComposition)
     {
-        var hero = mobileParty.LeaderHero;
         var eligibleVolunteers = new List<NotableVolunteer>();
+        if (mobileParty?.Party is null || settlement?.Notables is null)
+        {
+            return eligibleVolunteers;
+        }
+
+        var volunteerModel = Campaign.Current?.Models?.VolunteerModel;
+        if (volunteerModel is null)
+        {
+            return eligibleVolunteers;
+        }
+
+        var hero = mobileParty.LeaderHero;
         foreach (var notable in settlement.Notables)
         {
-            if (!notable.IsAlive)
+            if (notable?.VolunteerTypes is null || !notable.IsAlive)
             {
                 continue;
             }
 
             var buyer = mobileParty.IsGarrison ? mobileParty.Party.Owner : mobileParty.LeaderHero;
-            int maxIndex = Campaign.Current.Models.VolunteerModel.MaximumIndexHeroCanRecruitFromHero(buyer, notable);
+            int maxIndex = volunteerModel.MaximumIndexHeroCanRecruitFromHero(buyer, notable);
             maxIndex = Math.Min(maxIndex, notable.VolunteerTypes.Length - 1);
 
             for (int troopIndex = 0; troopIndex <= maxIndex; troopIndex++)
@@ -323,11 +340,14 @@ public static class Recruitment
 
             for (int index = 0; index < characterObject.UpgradeTargets.Length; ++index)
             {
-                if (!characterObjectList.Contains(characterObject.UpgradeTargets[index]))
+                CharacterObject? upgrade = characterObject.UpgradeTargets[index];
+                if (upgrade is null || characterObjectList.Contains(upgrade))
                 {
-                    characterObjectList.Add(characterObject.UpgradeTargets[index]);
-                    characterObjectStack.Push(characterObject.UpgradeTargets[index]);
+                    continue;
                 }
+
+                characterObjectList.Add(upgrade);
+                characterObjectStack.Push(upgrade);
             }
         }
 

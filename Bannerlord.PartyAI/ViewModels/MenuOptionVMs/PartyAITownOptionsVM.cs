@@ -32,6 +32,21 @@ public sealed class PartyAITownOptionsVM : ViewModel
         TownManagementSettlementSettings settings,
         Action callback)
     {
+        if (settlement is null)
+        {
+            throw new ArgumentNullException(nameof(settlement));
+        }
+
+        if (garrisonSettings is null)
+        {
+            throw new ArgumentNullException(nameof(garrisonSettings));
+        }
+
+        if (settings is null)
+        {
+            throw new ArgumentNullException(nameof(settings));
+        }
+
         _onClose = callback;
         _settlement = settlement;
         _garrisonSettings = garrisonSettings;
@@ -398,7 +413,15 @@ public sealed class PartyAITownOptionsVM : ViewModel
         TownManagementSettlementSettings settings,
         bool enabled)
     {
-        Town town = _settlement.Town;
+        // A castle has no Town; only towns reach this dialog, but guard
+        // the refresh so a stale VM cannot crash on the null.
+        if (_settlement.Town is not Town town)
+        {
+            GovernorNeedsAttention = false;
+            GovernorStatusText = string.Empty;
+            return;
+        }
+
         GovernorNeedsAttention = town.Governor is null;
         if (town.Governor is Hero currentGovernor)
         {
@@ -454,7 +477,13 @@ public sealed class PartyAITownOptionsVM : ViewModel
 
     private void RefreshEconomyStatus(TownManagementSettlementSettings settings)
     {
-        Town town = _settlement.Town;
+        if (_settlement.Town is not Town town)
+        {
+            EconomyNeedsAttention = false;
+            EconomyStatusText = string.Empty;
+            return;
+        }
+
         bool foodEmergency = TownManagementBehavior.IsFoodEmergency(
             town,
             settings.FoodShortageDays);
@@ -487,13 +516,20 @@ public sealed class PartyAITownOptionsVM : ViewModel
             return;
         }
 
-        int tariffs = (int)Math.Round(Campaign.Current.Models.ClanFinanceModel
+        var financeModel = Campaign.Current?.Models?.ClanFinanceModel;
+        if (financeModel is null || Clan.PlayerClan is null)
+        {
+            return;
+        }
+
+        int tariffs = (int)Math.Round(financeModel
             .CalculateTownIncomeFromTariffs(Clan.PlayerClan, town, false)
             .ResultNumber);
-        int projects = Campaign.Current.Models.ClanFinanceModel
+        int projects = financeModel
             .CalculateTownIncomeFromProjects(town);
-        int villages = _settlement.BoundVillages.Sum(village => Campaign.Current.Models
-            .ClanFinanceModel.CalculateVillageIncome(Clan.PlayerClan, village, false));
+        int villages = _settlement.BoundVillages.Sum(village => village is null
+            ? 0
+            : financeModel.CalculateVillageIncome(Clan.PlayerClan, village, false));
         int garrisonWage = town.GarrisonParty?.TotalWage ?? 0;
         int listedNet = tariffs + projects + villages - garrisonWage;
         EconomyNeedsAttention = listedNet < 0;
@@ -514,7 +550,7 @@ public sealed class PartyAITownOptionsVM : ViewModel
 
     public void AcceptEditTownOptions()
     {
-        _garrisonSettings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem.Max;
+        _garrisonSettings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
         _settings.Enabled = EnabledToggle.IsSelected;
         _settings.UseGlobalDefaults = UseGlobalDefaultsToggle.IsSelected;
         _settings.Strategy = StrategyDropdown.SortOptions.SelectedItem.Strategy;

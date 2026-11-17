@@ -24,7 +24,9 @@ internal class AiMilitaryBehaviorPatches
 
     private static void PreventSoloRaidingAndSieging(MobileParty mobileParty, PartyThinkParams partyThinkParams)
     {
-        if (!SubModule.PartySettingsManager.IsHeroManageable(mobileParty.LeaderHero))
+        if (mobileParty is null
+            || partyThinkParams?.AIBehaviorScores is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(mobileParty.LeaderHero))
         {
             return;
         }
@@ -41,6 +43,11 @@ internal class AiMilitaryBehaviorPatches
         for (int i = 0; i < partyThinkParams.AIBehaviorScores.Count; i++)
         {
             (AIBehaviorData, float) score = partyThinkParams.AIBehaviorScores[i];
+            if (score.Item1 is null)
+            {
+                continue;
+            }
+
             if (score.Item1.AiBehavior == AiBehavior.RaidSettlement && !heroSettings.AllowRaidVillages)
             {
                 overrides.Add(score.Item1);

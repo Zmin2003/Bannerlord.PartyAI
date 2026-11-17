@@ -138,12 +138,12 @@ public class PartyAICompositionSlidersVM : ViewModel
         };
         composition.Scale(0.01f);
 
-        _onSavePartyComposition.Invoke(composition);
+        _onSavePartyComposition?.Invoke(composition);
     }
 
     public void CancelEditPartyComposition()
     {
-        _onSavePartyComposition.Invoke(new PartyComposition(_settings.Composition));
+        _onSavePartyComposition?.Invoke(new PartyComposition(_settings.Composition));
     }
 
     private void HandleUserChangedValue(CompositionSliderRowVM sender)

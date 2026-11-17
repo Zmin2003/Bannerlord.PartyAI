@@ -27,6 +27,12 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
 
     public override void OnMissionTick(float dt)
     {
+        // Release agents before the feature check: if the option is
+        // switched off mid-battle (or the mission stops being a siege),
+        // evading agents must be freed from scripted movement instead of
+        // staying stuck until OnEndMission.
+        ReleaseExpiredAgents();
+
         if (!AvoidSiegeArtillery
             || !Mission.IsSiegeBattle
             || Mission.Mode != TaleWorlds.Core.MissionMode.Battle
@@ -35,7 +41,6 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
             return;
         }
 
-        ReleaseExpiredAgents();
         if (Mission.CurrentTime < _nextScanTime)
         {
             return;
@@ -52,6 +57,11 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
 
         foreach (Mission.Missile missile in Mission.MissilesList)
         {
+            if (missile is null)
+            {
+                continue;
+            }
+
             if (_processedMissiles.ContainsKey(missile.Index)
                 || !TryGetDangerRadius(missile, playerTeam, out float dangerRadius)
                 || !TryPredictImpact(missile, out Vec3 impact, out float timeToImpact)
@@ -201,6 +211,13 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
         out Vec3 impact,
         out float timeToImpact)
     {
+        if (missile is null || Mission.Scene is null)
+        {
+            impact = default;
+            timeToImpact = 0f;
+            return false;
+        }
+
         Vec3 position = missile.GetPosition();
         Vec3 velocity = missile.GetVelocity();
         impact = position;

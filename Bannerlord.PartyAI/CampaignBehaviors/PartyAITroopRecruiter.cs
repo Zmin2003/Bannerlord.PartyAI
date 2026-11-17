@@ -168,10 +168,10 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             int thisRun = 0;
             foreach (TroopRosterElement e in troops)
             {
-                if (e.Character.IsHero) { continue; }
+                if (e.Character is null || e.Character.IsHero) { continue; }
                 if (gotRidOf >= max) { return; }
                 if ((settings.PartyTemplate != null
-                    && !settings.PartyTemplate.Troops.Contains(e.Character))
+                    && settings.PartyTemplate.Troops?.Contains(e.Character) != true)
                     || Recruitment.IsOverMaxTier(e.Character, settings.MaxTroopTier))
                 {
                     roster.RemoveTroop(e.Character, 1);
@@ -206,7 +206,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
             foreach (TroopRosterElement e in troops)
             {
-                if (e.Character.IsHero)
+                if (e.Character is null || e.Character.IsHero)
                 {
                     continue;
                 }
@@ -246,7 +246,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         Settlement? settlement)
     {
         PAICustomTemplate? template = settings.PartyTemplate;
-        if (template is null)
+        if (template is null || roster is null)
         {
             return;
         }
@@ -255,7 +255,12 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         troops.Shuffle();
         foreach (TroopRosterElement e in troops)
         {
-            if (!template.Troops.Contains(e.Character)
+            if (e.Character is null)
+            {
+                continue;
+            }
+
+            if (template.Troops?.Contains(e.Character) != true
                 || Recruitment.IsOverMaxTier(e.Character, settings.MaxTroopTier))
             {
                 if (settings.TroopsConvertibleToday <= 0)
@@ -313,7 +318,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             bool converted = false;
             foreach (TroopRosterElement element in party.MemberRoster.GetTroopRoster().ToList())
             {
-                if (element.Character.IsHero || element.Number <= element.WoundedNumber)
+                if (element.Character is null || element.Character.IsHero || element.Number <= element.WoundedNumber)
                 {
                     continue;
                 }
@@ -374,6 +379,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         }
 
         if (roster == null
+            || troop is null
             || troop.IsHero
             || roster.GetTroopCount(troop) < count
             || count <= 0)
@@ -386,7 +392,12 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         PAICustomTemplate? template;
         if (settlement != null)
         {
-            party = settlement.Town.GarrisonParty.Party;
+            if (settlement.Town?.GarrisonParty?.Party is not PartyBase garrisonParty)
+            {
+                return;
+            }
+
+            party = garrisonParty;
             heroSettings = SubModule.PartySettingsManager.Settings(settlement);
             template = heroSettings.PartyTemplate;
         }
@@ -402,6 +413,10 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             return;
         }
 
+        // A deserialized template can hold a null Troops list; treat it
+        // as an empty template instead of crashing the exchange.
+        List<CharacterObject> templateTroops = template.Troops ?? new();
+
         if (heroSettings.TroopsConvertibleToday <= 0)
         {
             return;
@@ -410,8 +425,9 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         while (count > 0 && heroSettings.TroopsConvertibleToday > 0)
         {
             PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings, troop);
-            List<CharacterObject> eligible = template.Troops
-                .Where(t => t != troop
+            List<CharacterObject> eligible = templateTroops
+                .Where(t => t is not null
+                    && t != troop
                     && Recruitment.ShouldRecruit(comp, heroSettings, t, party)
                     && IsEligibleReplacementFormation(
                         t,
@@ -424,8 +440,9 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
             if (replacement == null)
             {
-                eligible = template.Troops
-                    .Where(t => t != troop
+                eligible = templateTroops
+                    .Where(t => t is not null
+                        && t != troop
                         && Recruitment.ShouldRecruit(comp, heroSettings, t, party, false)
                         && IsEligibleReplacementFormation(
                             t,
@@ -437,10 +454,11 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                 replacement ??= DetermineReplacement(eligible, troop.Tier, !Recruitment.IsEliteTroop(troop));
             }
 
-            if (replacement == null && !template.Troops.Contains(troop))
+            if (replacement == null && !templateTroops.Contains(troop))
             {
-                List<CharacterObject> alternatives = template.Troops
-                    .Where(t => t != troop
+                List<CharacterObject> alternatives = templateTroops
+                    .Where(t => t is not null
+                        && t != troop
                         && IsEligibleReplacementFormation(
                             t,
                             heroSettings,
@@ -512,8 +530,14 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             if (fireEvent && owner is not null)
             {
                 _firingEvent = true;
-                CampaignEventDispatcher.Instance.OnTroopRecruited(owner, null, null, replacement, amount);
-                _firingEvent = false;
+                try
+                {
+                    CampaignEventDispatcher.Instance.OnTroopRecruited(owner, null, null, replacement, amount);
+                }
+                finally
+                {
+                    _firingEvent = false;
+                }
             }
         }
     }
@@ -568,20 +592,20 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
             int tier = troopTier;
             replacement = Extensions.GetRandomElement(templateCharacters
-                .Where(t => t.Tier == tier && Recruitment.IsEliteTroop(t) == elite)
+                .Where(t => t is not null && t.Tier == tier && Recruitment.IsEliteTroop(t) == elite)
                 .ToList());
 
             for (int i = 1; replacement == null; i++)
             {
                 replacement ??= Extensions.GetRandomElement(templateCharacters
-                    .Where(t => t.Tier == tier - i && Recruitment.IsEliteTroop(t) == elite)
+                    .Where(t => t is not null && t.Tier == tier - i && Recruitment.IsEliteTroop(t) == elite)
                     .ToList());
 
                 replacement ??= Extensions.GetRandomElement(templateCharacters
-                    .Where(t => t.Tier == tier + i && Recruitment.IsEliteTroop(t) == elite)
+                    .Where(t => t is not null && t.Tier == tier + i && Recruitment.IsEliteTroop(t) == elite)
                     .ToList());
 
-                if (tier - i <= 0 && tier + i > Campaign.Current.Models.CharacterStatsModel.MaxCharacterTier)
+                if (tier - i <= 0 && tier + i > (Campaign.Current?.Models?.CharacterStatsModel?.MaxCharacterTier ?? 6))
                 {
                     break;
                 }

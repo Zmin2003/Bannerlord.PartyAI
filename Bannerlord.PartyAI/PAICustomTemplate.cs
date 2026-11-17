@@ -25,6 +25,11 @@ public class PAICustomTemplate
             {
                 foreach (CharacterObject troop in Troops ?? [])
                 {
+                    if (troop is null)
+                    {
+                        continue;
+                    }
+
                     _troopCultures.Add(troop.Culture);
                 }
             }
@@ -55,6 +60,11 @@ public class PAICustomTemplate
     internal IEnumerable<CharacterObject> ResolveTroops()
     {
         List<CharacterObject> result = new();
+        if (UpgradeTargets is null)
+        {
+            return result;
+        }
+
         foreach (TroopRosterElement e in UpgradeTargets.GetTroopRoster())
         {
             foreach (CharacterObject troop in CharacterObject.All)
@@ -71,19 +81,24 @@ public class PAICustomTemplate
 
     internal static bool UpgradesTo(CharacterObject troop, CharacterObject target)
     {
+        if (troop is null || target is null)
+        {
+            return false;
+        }
+
         if (troop == target)
         {
             return true;
         }
 
-        if (troop.UpgradeTargets.Length == 0)
+        if (troop.UpgradeTargets is null || troop.UpgradeTargets.Length == 0)
         {
             return false;
         }
 
         foreach (CharacterObject t in troop.UpgradeTargets)
         {
-            if (t.Tier <= troop.Tier)
+            if (t is null || t.Tier <= troop.Tier)
             {
                 continue;
             }

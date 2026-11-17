@@ -22,10 +22,16 @@ internal class RecruitmentCampaignBehaviorPatches
 
     public static void Apply(Harmony harmony)
     {
+        // If the game renamed the method, skip these patches instead of
+        // throwing during module load; RecruitEligibleVolunteers guards
+        // the null handle and simply recruits nothing.
         GetRecruitVolunteerFromIndividualMethod = AccessTools2.Method(
             typeof(RecruitmentCampaignBehavior),
-            "GetRecruitVolunteerFromIndividual")
-            ?? throw new Exception("GetRecruitVolunteerFromIndividual is missing from RecruitmentCampaignBehavior");
+            "GetRecruitVolunteerFromIndividual");
+        if (GetRecruitVolunteerFromIndividualMethod is null)
+        {
+            return;
+        }
 
         harmony.Patch<RecruitmentCampaignBehavior>()
             .Method("ApplyInternal")
@@ -150,9 +156,23 @@ internal class RecruitmentCampaignBehaviorPatches
             }
 
             int partySizeBefore = mobileParty.Party.NumberOfAllMembers;
-            GetRecruitVolunteerFromIndividualMethod.Invoke(
-                behavior,
-                [mobileParty, volunteer.Troop, volunteer.Notable, volunteer.Index]);
+            if (GetRecruitVolunteerFromIndividualMethod is null)
+            {
+                return recruited;
+            }
+
+            try
+            {
+                GetRecruitVolunteerFromIndividualMethod.Invoke(
+                    behavior,
+                    [mobileParty, volunteer.Troop, volunteer.Notable, volunteer.Index]);
+            }
+            catch (Exception)
+            {
+                // A renamed signature or a failure inside the vanilla
+                // method must not break the settlement-automation tick.
+                return recruited;
+            }
             recruited += Math.Max(
                 0,
                 mobileParty.Party.NumberOfAllMembers - partySizeBefore);

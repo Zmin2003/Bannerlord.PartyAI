@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using HarmonyLib.PatchBuilder;
+using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Inventory;
 using TaleWorlds.CampaignSystem.Party;
@@ -25,9 +26,13 @@ internal class InventoryLogicPatches
         }
 
         // TODO cache this
-        PartyBase owner = (PartyBase)AccessTools
-            .Property(typeof(TroopRoster), "OwnerParty")
-            .GetValue(__instance.LeftMemberRoster);
+        PropertyInfo? ownerPartyProperty = AccessTools.Property(typeof(TroopRoster), "OwnerParty");
+        if (ownerPartyProperty is null)
+        {
+            return;
+        }
+
+        PartyBase? owner = ownerPartyProperty.GetValue(__instance.LeftMemberRoster) as PartyBase;
 
         if (owner?.MobileParty?.ActualClan == Clan.PlayerClan)
         {

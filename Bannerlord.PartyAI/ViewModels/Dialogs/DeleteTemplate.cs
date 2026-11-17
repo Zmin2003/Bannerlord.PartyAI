@@ -25,14 +25,16 @@ internal static class DeleteTemplate
             .OrderBy(t => t.Name)
             .ToList()
             .ConvertAll(t =>
-          new InquiryElement(t, t.Name, new CharacterImageIdentifier(CampaignUIHelper.GetCharacterCode(t.Troops.First())))
+          // Troops can be null/empty (or hold a null first entry) on an
+          // old/corrupt save; the image argument accepts null.
+          new InquiryElement(t, t.Name, t.Troops?.FirstOrDefault() is CharacterObject first ? new CharacterImageIdentifier(CampaignUIHelper.GetCharacterCode(first)) : null)
         );
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, string.Empty, list, isExitShown: true, 1, 1, new TextObject("{=PAIFofWXL3f}DELETE").ToString(), GameTexts.FindText("str_cancel").ToString(), DeletePartyTemplateCallback, null, "", true));
     }
 
     private static void DeletePartyTemplateCallback(List<InquiryElement> list)
     {
-        if (list.Count == 0)
+        if (list is null || list.Count == 0)
         {
             return;
         }
@@ -43,7 +45,7 @@ internal static class DeleteTemplate
         InformationManager.ShowInquiry(new InquiryData(new TextObject("{=PAR1D0VvXKZ}Delete Template").ToString(), text.ToString(), true, true, new TextObject("{=Y94H6XnK}Accept").ToString(), GameTexts.FindText("str_cancel").ToString(), () =>
         {
             SubModule.PartySettingsManager.DeletePartyTemplate(template);
-            _onDeleteCallback.Invoke();
+            _onDeleteCallback?.Invoke();
         }, () => { }), true);
     }
 }

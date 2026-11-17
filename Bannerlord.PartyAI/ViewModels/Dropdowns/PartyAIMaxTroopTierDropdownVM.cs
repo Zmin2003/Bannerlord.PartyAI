@@ -1,4 +1,5 @@
-﻿using TaleWorlds.CampaignSystem;
+﻿using System;
+using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core.ViewModelCollection.Selector;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -42,11 +43,15 @@ public class PartyAIMaxTroopTierDropdownVM : ViewModel
 
         SortOptions.AddItem(new PartyAIMaxTroopTierSelectorItemVM(new TextObject("{=PAIIqVpFFAi}Max"), 0));
 
-        for (int i = 1; i <= Campaign.Current.Models.CharacterStatsModel.MaxCharacterTier; i++)
+        int maxTier = Campaign.Current?.Models?.CharacterStatsModel?.MaxCharacterTier ?? 6;
+        for (int i = 1; i <= maxTier; i++)
         {
             SortOptions.AddItem(new PartyAIMaxTroopTierSelectorItemVM(new TextObject("{=!}" + i.ToString()), i));
         }
-        SortOptions.SelectedIndex = selectedIndex;
+        // Clamp like the sibling dropdowns: an out-of-range saved value
+        // (cross-version / cross-mod save) left SelectedItem null and
+        // crashed the save points that read SelectedItem.Max.
+        SortOptions.SelectedIndex = Math.Max(0, Math.Min(SortOptions.ItemList.Count - 1, selectedIndex));
     }
 
 }

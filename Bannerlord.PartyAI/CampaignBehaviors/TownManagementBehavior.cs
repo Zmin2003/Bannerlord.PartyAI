@@ -83,6 +83,11 @@ public class TownManagementBehavior : CampaignBehaviorBase
 
     internal TownManagementSettlementSettings SettingsSnapshot(Settlement settlement)
     {
+        if (settlement is null)
+        {
+            return TownManagementSettlementSettings.FromOptions(settlement, _options);
+        }
+
         if (_settlementSettings.TryGetValue(
             settlement,
             out TownManagementSettlementSettings? settings))
@@ -148,6 +153,11 @@ public class TownManagementBehavior : CampaignBehaviorBase
         Settlement settlement,
         TownManagementSettlementSettings settings)
     {
+        if (settlement is null || settings is null)
+        {
+            return;
+        }
+
         var copy = new TownManagementSettlementSettings(settings);
         copy.AttachTo(settlement);
         copy.Normalize();
@@ -179,6 +189,13 @@ public class TownManagementBehavior : CampaignBehaviorBase
 
     private TownManagementSettlementSettings StoredSettings(Settlement settlement)
     {
+        // A null key would throw from TryGetValue; return an unstored
+        // copy instead (it cannot be stored under a null key anyway).
+        if (settlement is null)
+        {
+            return TownManagementSettlementSettings.FromOptions(settlement, _options);
+        }
+
         if (!_settlementSettings.TryGetValue(
             settlement,
             out TownManagementSettlementSettings? settings))
@@ -201,7 +218,7 @@ public class TownManagementBehavior : CampaignBehaviorBase
             && settlement.OwnerClan == Clan.PlayerClan;
     }
 
-    internal bool IsTownManageable(Town town) => IsTownManageable(town.Settlement);
+    internal bool IsTownManageable(Town? town) => IsTownManageable(town?.Settlement);
 
     private void OnDailyTickTown(Town town)
     {
@@ -251,6 +268,20 @@ public class TownManagementBehavior : CampaignBehaviorBase
         ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail)
     {
         _governorStates.Remove(settlement);
+
+        // The settlement changed hands: drop stored settings we no longer
+        // manage instead of keeping them in the save forever. The daily
+        // sweep in PartyAIClanPartySettingsManager.OnDailyTick is the
+        // backstop for entries that predate this cleanup.
+        if (!IsTownManageable(settlement))
+        {
+            _settlementSettings.Remove(settlement);
+        }
+
+        if (!SubModule.PartySettingsManager.IsGarrisonManageable(settlement))
+        {
+            SubModule.PartySettingsManager.RemoveGarrisonSettings(settlement);
+        }
     }
 
     private static void ManageDailyProject(
@@ -258,7 +289,7 @@ public class TownManagementBehavior : CampaignBehaviorBase
         TownManagementSettlementSettings settings)
     {
         List<Building> projects = town.Buildings
-            .Where(building => building.BuildingType.IsDailyProject)
+            .Where(building => building?.BuildingType is not null && building.BuildingType.IsDailyProject)
             .ToList();
         List<Building> emergencyProjects = projects
             .Where(building => ProvidesEmergencyBenefit(building, town, settings))
@@ -270,7 +301,7 @@ public class TownManagementBehavior : CampaignBehaviorBase
 
         Building? bestProject = projects
             .OrderByDescending(building => ScoreDailyProject(building, town, settings))
-            .ThenBy(building => building.BuildingType.StringId)
+            .ThenBy(building => building.BuildingType?.StringId ?? string.Empty)
             .FirstOrDefault();
 
         if (bestProject is not null && town.CurrentDefaultBuilding != bestProject)
@@ -296,7 +327,8 @@ public class TownManagementBehavior : CampaignBehaviorBase
         List<Building> desiredQueue = pauseForEmergency
             ? new List<Building>()
             : town.Buildings
-                .Where(building => !building.BuildingType.IsDailyProject
+                .Where(building => building?.BuildingType is not null
+                    && !building.BuildingType.IsDailyProject
                     && building.CurrentLevel < BuildingType.MaxLevel)
                 .Distinct()
                 .OrderByDescending(building => hasUsefulEmergencyBuilding
@@ -306,7 +338,7 @@ public class TownManagementBehavior : CampaignBehaviorBase
                     town,
                     settings,
                     existingIndexes.TryGetValue(building, out int index) ? index : int.MaxValue))
-                .ThenBy(building => building.BuildingType.StringId)
+                .ThenBy(building => building.BuildingType?.StringId ?? string.Empty)
                 .ToList();
 
         // Keep the project the player (or Town AI on the previous tick) already
@@ -339,7 +371,9 @@ public class TownManagementBehavior : CampaignBehaviorBase
             return;
         }
 
-        int availableGold = Math.Max(0, Hero.MainHero.Gold - _options.PlayerGoldReserve);
+        int availableGold = Hero.MainHero is null
+            ? 0
+            : Math.Max(0, Hero.MainHero.Gold - _options.PlayerGoldReserve);
         int missingReserve = settings.ConstructionReserveTarget - town.BoostBuildingProcess;
         int deposit = Math.Min(
             availableGold,
@@ -437,6 +471,13 @@ public class TownManagementBehavior : CampaignBehaviorBase
 
     private TownGovernorAssignmentState GovernorState(Settlement settlement)
     {
+        // A null key would throw from TryGetValue and cannot be stored;
+        // return a transient state instead.
+        if (settlement is null)
+        {
+            return new TownGovernorAssignmentState();
+        }
+
         if (!_governorStates.TryGetValue(settlement, out TownGovernorAssignmentState? state)
             || state is null)
         {
@@ -452,10 +493,15 @@ public class TownManagementBehavior : CampaignBehaviorBase
         bool allowGovernorReassignment,
         TownManagementStrategy? preferredStrategy = null)
     {
+        if (Clan.PlayerClan is null)
+        {
+            return null;
+        }
+
         IEnumerable<Hero> candidates = Clan.PlayerClan.Heroes
             .Union(Clan.PlayerClan.Companions)
             .Distinct()
-            .Where(hero => IsGovernorCandidate(
+            .Where(hero => hero is not null && IsGovernorCandidate(
                 hero,
                 town,
                 allowGovernorReassignment));
@@ -770,13 +816,15 @@ public class TownManagementBehavior : CampaignBehaviorBase
     private static bool HasUsefulEmergencyDailyProject(
         Town town,
         TownManagementSettlementSettings settings)
-        => town.Buildings.Any(building => building.BuildingType.IsDailyProject
+        => town.Buildings.Any(building => building?.BuildingType is not null
+            && building.BuildingType.IsDailyProject
             && ProvidesEmergencyBenefit(building, town, settings));
 
     private static bool HasUsefulEmergencyBuilding(
         Town town,
         TownManagementSettlementSettings settings)
-        => town.Buildings.Any(building => !building.BuildingType.IsDailyProject
+        => town.Buildings.Any(building => building?.BuildingType is not null
+            && !building.BuildingType.IsDailyProject
             && building.CurrentLevel < BuildingType.MaxLevel
             && ProvidesEmergencyBenefit(building, town, settings));
 
@@ -785,6 +833,11 @@ public class TownManagementBehavior : CampaignBehaviorBase
         Town town,
         TownManagementSettlementSettings settings)
     {
+        if (building?.BuildingType is null)
+        {
+            return false;
+        }
+
         bool loyaltyEmergency = IsLoyaltyEmergency(town, settings);
         bool foodEmergency = IsFoodEmergency(town, settings.FoodShortageDays);
         return (loyaltyEmergency
@@ -803,6 +856,11 @@ public class TownManagementBehavior : CampaignBehaviorBase
         float value,
         ref float score)
     {
+        if (building?.BuildingType is null)
+        {
+            return;
+        }
+
         if (!building.BuildingType.HasEffect(effect))
         {
             return;
