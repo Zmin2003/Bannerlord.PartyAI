@@ -66,16 +66,27 @@
 1. **Critical Bug Fixes**:
    - `GarrisonTroopsCampaignBehaviorPatches.cs`: add missing `using System;` (fixes current build error) and keep only take-troop patches.
    - `LeaveTroopsToSettlementActionPatch.cs`: fix missing `IsHeroManageable` check in `TakeTroopsFromGarrisonPrefix` (currently blocks ALL unmanaged NPC lords in Calradia from taking garrison troops!) and verify `AllowTakeTroopsFromSettlement && AllowRecruitment`.
-   - `PAInformationManager.cs` & `SubModule.cs`: prevent leaking 3 `GlobalLayer` instances on every campaign load (`InformationManager ??= new()`), remove duplicate `UnloadSpriteCategories()` calls, and only unpause / unregister state in `CloseQuery()` when `_movie != null`.
-   - `PartyAITroopRecruiter.cs`:
-     - Fix `DismissUnwantedTroops` over-dismissal bug (track remaining per-formation overage and decrement per dismissed troop).
+   - `PreventIllegalMovesInArmyBehavior.cs`: guard `if (party == army.LeaderParty) return;` so an army leader never leaves its own army and farms free influence.
+   - `PartyOrderBehaviorBase.cs`: only allow `willGatherArmy` for military orders (`BesiegeSettlement`, `DefendSettlement`) — never let `RecruitFromTemplate`, `VisitSettlement`, `StayInSettlement`, or `PatrolAroundPoint` spontaneously assemble kingdom armies.
+   - `RecruitmentBehavior.cs`: stop `RecruitFromTemplate` order immediately when `!settings.AllowRecruitment` (prevents travel/stall loop); remove unused `GetPartyComposition` call in `OnTroopRecruited`.
+   - `BesiegeSettlementBehavior.cs`: add missing `return;` after `settings.ClearOrder()` when target is unreachable.
+   - `DisbandArmyActionPatches.cs`: check `IsHeroManageable(army?.LeaderParty?.LeaderHero)` before blocking disband.
+   - `PAITroopUpgradeModel.cs`: do NOT block `IsTroopUpgradeable` on `PartyBase.MainParty` (keeps the player's manual vanilla Party screen upgrade buttons working while `PlayerTroopUpgrader` applies template/composition rules during auto-upgrade).
+   - `SettlementAutomationBehavior.cs` & `PartyAITroopRecruiter.cs`:
+     - Respect `AllowTroopConversion` (or `AllowCaravanConversion`) in `BalancePartyNow` instead of bypassing it; check `AllowRecruitment` in `SettlementAutomationBehavior.Recruit`; skip converting a freshly recruited troop in `OnTroopRecruited` if it already belongs to `template.Troops`.
+     - Fix `DismissUnwantedTroops` over-dismissal bug (decrement remaining per-formation overage per dismissed troop).
      - Fix caravan troop conversion funding: when converting troops for a caravan (`party.MobileParty?.IsCaravan == true`), use `MobileParty.PartyTradeGold` while keeping a safe trade-capital reserve (`>= 5000` gold) instead of failing when the companion hero's personal `Hero.Gold` is `0`.
+     - Clear static `Recruitment` caches (`UpgradeTargetCache`, `TroopTreeCache`) on `OnSessionLaunched`.
+   - `PAInformationManager.cs` & `SubModule.cs`: prevent leaking 3 `GlobalLayer` instances on every campaign load (`InformationManager ??= new()`), remove duplicate `UnloadSpriteCategories()` calls, only unpause/unregister in `CloseQuery()` when `_movie != null`, and remove the obsolete `ValidateGameModel(SettlementGarrisonModel)` call (which falsely warned on 1.5).
    - `Domain/PartyHorseTrading.cs`: materialize `.ToList()` before `SellItemsAction.Apply` (avoid mutating `ItemRoster` during enumeration), guard `price <= 0` against division by zero, and null-guard `Party` / `Town`.
-   - `Patches/MobilePartyAiPatches.cs`: skip targets when land/sea domain mismatches (`target.IsCurrentlyAtSea != ____mobileParty.IsCurrentlyAtSea`), skip when patrolling party is starving (`<= 3` days food) or inside a settlement/siege.
-   - `Patches/ArmyManagementVMPatches.cs`: null-guard `MobileParty.MainParty`, `PartiesInCart`, `item?.Party`, and only attach parties not already in `MobileParty.MainParty.Army` so vanilla kingdom army creation is not clobbered.
+   - `Patches/MobilePartyAiPatches.cs`: skip targets when land/sea domain mismatches (`target.IsCurrentlyAtSea != ____mobileParty.IsCurrentlyAtSea`), skip targets in `MapEvent`/`SiegeEvent`, and skip when patrolling party is starving (`<= 3` days food) or inside a settlement/siege.
+   - `Patches/AiVisitSettlementBehaviorPatches.cs`: check `AllowTroopConversion || SettlementAutomation == SettlementAutomationLevel.Full` consistently; add null-safe `FillSettlementsToVisitWithDistancesAsDays` postfix.
+   - `Patches/ArmyManagementVMPatches.cs`: null-guard `MobileParty.MainParty`, `PartiesInCart`, `item?.Party`; only run custom army creation/attachment when `Clan.PlayerClan?.Kingdom == null || Clan.PlayerClan.IsUnderMercenaryService` (and skip parties already attached) so normal kingdom army creation is untouched.
    - `Patches/InventoryLogicPatches.cs`: cache `TroopRoster.OwnerParty` `PropertyInfo` in a `static readonly` field.
    - `Patches/PartyVMPatches.cs`: null-guard `__instance?.PartyScreenLogic` and `DoneHint`.
+   - `ViewModels/Dialogs/CopyPaste.cs`: remove dead 1.4 methods (`CopyTo`, `CopyGarrisonTo`, `ChooseCopyTypeCallback`, `ChooseDestinationPartiesCallback`).
    - `ViewModels/MenuOptionVMs/PartyAIPartyOptionsVM.cs` & `PartyAICaravanOptionsVM.cs`: null-guard `AutomationLevelDropdown.SortOptions.SelectedItem`.
+   - `PAISaveableTypeDefiner.cs` & `PartyAIClanPartySettingsManager.cs`: retain minimal empty legacy save-stub types for retired IDs `6..9` and `1004..1006` so saves from recent `TownManagement`/`AutoDefense` commits deserialize and drop cleanly on next save; pin explicit enum values on `PartyAiOrderType` and scrub any loaded `AttackParty` or `AutomationToken > 0` orders in `OnSessionLaunched`.
 
 2. **Built-in Templates (`Domain/BuiltinTemplateCatalog.cs`)**:
    - Bump IDs & labels from `v1.5.2` to `v1.5.7` (`StrongestTemplateId`, `CultureTemplateId(string cultureId)` helper).
@@ -85,24 +96,29 @@
 3. **Companion Auto-Equip (`Domain/HeroEquipmentOptimizer.cs` — KEEP & ENHANCE)**:
    - Keep `HeroEquipmentOptimizer` wired into `SettlementAutomationBehavior` (Full automation level + post-loot).
    - Respect player-locked inventory items on `MobileParty.MainParty` via `Campaign.Current?.GetCampaignBehavior<IViewDataTracker>()?.GetInventoryLocks()`.
+   - Preserve mounted vs foot role: do NOT equip a horse into an empty `EquipmentIndex.Horse` slot (prevents mounting foot companions on pack/sumpter horses), and require `item.HorseComponent?.IsMount == true`.
    - Validate `EquipmentIndex.HorseHarness`: require a horse equipped in `EquipmentIndex.Horse` and matching `Monster.FamilyType` (prevents horse barding on camels or vice versa).
-   - Null-guard `hero.BattleEquipment`, `current.Item`, `element.EquipmentElement.Item`, and improve horse scoring (include speed/maneuver/charge/HP alongside tier/value).
+   - Preserve weapon class (`WeaponClass`) and mounted compatibility (reject weapons that cannot be used on horseback for mounted heroes); score weapons, armor, and mounts using modified stats (`ItemModifier`-aware).
+   - Null-guard `hero.BattleEquipment`, `current.Item`, `element.EquipmentElement.Item`.
+   - In `PlayerTroopUpgrader.cs`: skip quest items and player-locked items when removing upgrade requirement items.
 
 4. **Profit-Oriented Auto-Caravans (`CampaignBehaviors/PartyAutoCreationBehavior.cs` + `Patches/CaravansCampaignBehaviorPatches.cs` — KEEP & ENHANCE)**:
+   - Never steal companions holding an active party role in `MobileParty.MainParty` (`GetHeroPartyRoles(hero).Count > 0`) and exclude wounded/child/fugitive/disabled heroes.
    - Fix companion removal bug: only call `LeaveSettlementAction.ApplyForCharacterOnly(leader)` if `leader.CurrentSettlement != null && leader.PartyBelongedTo == null` (never on a companion inside `MobileParty.MainParty`).
    - Allow forming caravans from BOTH:
-     1. Eligible companions in `MobileParty.MainParty` when `MainParty` is inside a safe, non-hostile, non-besieged town, OR
-     2. Idle eligible clan heroes/companions already waiting in safe, non-hostile, non-besieged towns (so caravans keep spinning up and replacing captured ones even while the player is campaigning!).
-   - Prefer higher-prosperity safe towns and score leaders by `Trade * 3 + Scouting * 2 + Tactics + Riding`, excluding heroes explicitly reserved in `_autoCreateClanPartiesRoster` when `_autoCreateClanParties` is enabled (unless no other candidate exists? Better: exclude heroes reserved for war parties when `_autoCreateClanParties` is enabled and roster is non-empty).
+     1. Eligible non-role companions in `MobileParty.MainParty` when `MainParty` is inside a safe, non-hostile, non-besieged town, OR
+     2. Idle eligible clan heroes/companions already staying in safe, non-hostile, non-besieged towns (so caravans keep spinning up and auto-rebuilding after release even while the player is campaigning!).
+   - Prefer higher-prosperity safe towns and score leaders by `Trade * 3 + Scouting * 2 + Tactics + Riding`, excluding heroes explicitly reserved in `_autoCreateClanPartiesRoster` when `_autoCreateClanParties` is enabled.
    - Safe naval caravan check: only use naval caravan if `settlement.HasPort` AND `CaravanHelper.GetRandomCaravanTemplate(settlement.Culture, _autoCreateEliteCaravans, isLand: false)` is non-null (falls back cleanly to land caravan when War Sails naval templates aren't active).
    - Check `CaravanPartyComponent.CreateCaravanParty(...) != null` BEFORE charging `GiveGoldAction`.
-   - Assign culture template using `BuiltinTemplateCatalog.CultureTemplateId(settlement.Culture.StringId)` (never hardcoded `v1.5.2`) and default caravan settings cleanly.
-   - `CaravansCampaignBehaviorPatches.cs`: for managed player caravans, strongly discourage routing to besieged towns (`settlement.IsUnderSiege`) or hostile faction towns (`FactionManager.IsAtWarAgainstFaction`), improving caravan survival and steady profit.
+   - Assign culture template using `BuiltinTemplateCatalog.CultureTemplateId(settlement.Culture.StringId)` (never hardcoded `v1.5.2`) and stop forcefully overwriting `AllowTroopConversionForCaravans`.
+   - Remove per-iteration `new ClanPartiesVM(...)` allocation inside `ImplementAutoCreateClanParties` and pick highest-scoring war-party leader (Leadership + Tactics + Steward) instead of random.
+   - `CaravansCampaignBehaviorPatches.cs`: for managed player caravans, strongly discourage routing to besieged towns (`settlement.IsUnderSiege`) or hostile faction towns (`FactionManager.IsAtWarAgainstFaction`), while keeping `FilterSettlements` functional without stalling if filtered towns become unsafe.
 
 5. **Battle AI Commander & Siege Avoidance (`MissionBehaviors/`)**:
-   - `BattleAICommanderBehavior.cs`: guard `!Mission.IsNavalBattle && !Mission.IsNavalRaidBattle` (avoid overriding naval ship command); clear state in `OnEndMission`/`OnRemoveBehavior`; guard `team == null`, `CachedClosestEnemyFormation == null`, and `float.IsInfinity`/`< 0f` in `ApplyFireDiscipline`; align `EnhancedBattleAi` fallback with `AutoDelegateBattleCommand` (`true`).
-   - `SmartPlayerTactic.cs`: null-guard `Team?.QuerySystem`, `formation.QuerySystem`, `SetBehaviorWeight` return values, and `NaN`/`Infinity`/`< 0f` distances.
-   - `SiegeArtilleryAvoidanceBehavior.cs`: use instance `Mission.MainAgent` instead of static `Mission.Current.MainAgent`, null-guard `Mission.MissilesList` and `playerTeam.TeamAgents`.
+   - `BattleAICommanderBehavior.cs`: guard `!Mission.IsNavalBattle && !Mission.IsNavalRaidBattle`; guard toggle hotkey against paused/menu state (`MBCommon.IsPaused`); run `ApplyFireDiscipline` only when `playerTeam.TeamAI?.CurrentTactic == _smartTactic`; restore original `_originalControlStates[formation]` and `_fireDisciplineOriginalOrders` properly in `RestorePlayerControl`; clear state in `OnEndMission`/`OnRemoveBehavior`; guard `team == null`, `CachedClosestEnemyFormation == null`, and `float.IsInfinity`/`< 0f`; align `EnhancedBattleAi` default fallback to `true`.
+   - `SmartPlayerTactic.cs`: null-guard `Team?.QuerySystem`, `formation.QuerySystem`, `SetBehaviorWeight` return values, and `NaN`/`Infinity`/`< 0f` distances; prevent single-scout baiting by computing contact time against significant enemy formations (`>= 15%` of enemy count, falling back to closest); re-apply phase when power crosses defensive/aggressive brackets (`< 0.85f` / `>= 1.20f`).
+   - `SiegeArtilleryAvoidanceBehavior.cs`: use instance `Mission.MainAgent`; null-guard `Mission.MissilesList` and `playerTeam.TeamAgents`; fix missile-index recycling bug (prune `_processedMissiles` by active missile indices/origin rather than fixed 6s lock); check elevation delta (`MathF.Abs(agent.Position.z - impact.z)`) and raycast impact height when `Mission.Scene` supports it so wall/tower elevations are respected.
 
 ## 5. Deterministic Verification & Acceptance Criteria
 

@@ -1,16 +1,5 @@
 <Project>
 
-  <!--
-    Version symbols (LOWER_THAN_1_1 .. LOWER_THAN_1_5) are NOT defined
-    anywhere in this repo: Bannerlord.BuildResourcesLite.Sdk defines them
-    in its Sdk/Sdk.props from the first line of
-    supported-game-versions.txt (DefineConstants gets LOWER_THAN_1_N
-    when GameMinor < N). With v1.5.2, LOWER_THAN_1_5 is undefined, so the
-    1.5 code paths compile. The #if LOWER_THAN_1_5 branches are therefore
-    live conditional code for building against 1.4.x reference
-    assemblies, not dead code: do not delete them without deliberately
-    dropping 1.4 build support.
-  -->
   <PropertyGroup>
     <ModuleId>Bannerlord.PartyAI</ModuleId>
     <ModuleName>Party AI Controls Reforged - AI Commander CN</ModuleName>
