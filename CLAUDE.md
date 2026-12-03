@@ -19,6 +19,7 @@ Bannerlord `v1.5.7` single-player mod (fork of `adwitkow/Bannerlord.PartyAI`).
 
 ## Project Decisions (Not Inferable From Code Alone)
 
+- **Repository ownership & sync direction**: Independently maintained personal repository (`Zmin2003/Bannerlord.PartyAI`). All custom development happens here; **never** push or open PRs to upstream `adwitkow/Bannerlord.PartyAI` — only pull/merge selected upstream fixes one-way into this repository.
 - **Target game version**: `v1.5.7` only (`supported-game-versions.txt`). Do not add `#if LOWER_THAN_1_5` or pre-1.5 compatibility branches.
 - **Intentionally removed features** (do not re-introduce):
   - Direct map control / Control Assumption (`Alt+X`).

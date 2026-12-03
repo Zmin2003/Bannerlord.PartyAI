@@ -1,6 +1,9 @@
 # Party AI Controls Reforged - AI Commander CN
 
-这是 `Party AI Controls Reforged` 的中文增强与精简分支。它在保留上游家族部队、商队与驻军管理核心能力的基础上，强化了定居点自动化、同伴智能换装、收益导向的自动商队以及战场 AI 指挥官（AI 接管我方编队，主角仍由玩家亲自操作）。
+本仓库（[`Zmin2003/Bannerlord.PartyAI`](https://github.com/Zmin2003/Bannerlord.PartyAI)）是基于 `Party AI Controls Reforged` 独立维护的个人中文精简增强版。
+
+- **独立维护、单向同步上游**：后续功能迭代与定制均直接在本仓库完成，仅按需将上游 [`adwitkow/Bannerlord.PartyAI`](https://github.com/adwitkow/Bannerlord.PartyAI) 的新版本适配与 AI Bug 修复单向合并到本仓库，不向上游回传定制改动。
+- **核心定位**：在保留上游家族部队、商队与驻军管理核心能力的基础上，裁掉冗余与重复功能，聚焦 **同伴智能换装**、**收益导向的自动商队与安全贸易**、**定居点自动化**、**内置最优模板** 以及 **战场 AI 指挥官**（AI 接管我方编队，主角仍由玩家亲自操作）。
 
 当前适配与验证目标为《Mount & Blade II: Bannerlord》`v1.5.7`。
 
@@ -14,6 +17,16 @@
 - **战场 AI 指挥官**：部署结束后自动将玩家编队交由游戏战术 AI 指挥，玩家始终控制主角并可随时切换指挥权；包含防诱饵、按战力区间动态切换的自适应野战 AI，以及结合射线与高度差的攻城火炮规避。
 - **完整简中/英文本地化**：100% 英文（`EN`）与简体中文（`CNs`）键值同步。
 - **零数值篡改**：不修改单位生命、伤害、武器精度、移动速度或其他战斗数值。
+
+## 相对上游与早期版本的精简范围
+
+为降低维护负担、避免与新版原生机制冲突，本仓库已主动移除以下功能（后续同步上游时亦不再引入）：
+
+- **直接大地图接管（`Alt+X` / Control Assumption）**：移除手动大地图接管及其拦截补丁。
+- **Bannerlord `1.4.x` 历史兼容层与旧版家族界面注入**：仅面向 `v1.5.7+` 开发，清理全部 `#if LOWER_THAN_1_5` 分支与废弃 Mixin。
+- **在线 HTTPS JSON 模板导入**：移除外链模板导入与 `Newtonsoft.Json` 依赖，专注内置最优模板与本地自定义模板。
+- **城镇自动管理与自动协防（Town Management / Auto Defense）**：精简高耦合的城镇总督/自动调兵子系统（保留存档反序列化占位，确保旧存档可安全载入并自动清理）。
+- **与 `1.5` 原生家族界面重复的三项开关**：移除“允许劫掠村庄”“允许捐赠驻军”“允许加入军团”，交由游戏原生家族部队界面直接管理。
 
 ## 安装
 
@@ -103,16 +116,50 @@ partyai.open
 
 ## 兼容性说明
 
-- 当前分支仅针对游戏 `v1.5.7` 编译与验证。
+- 当前版本仅针对游戏 `v1.5.7` 编译与验证（见 `supported-game-versions.txt`）。
 - 战场接管只用于单人陆地任务，不会在多人会话或海战中加载。
 - 保留旧版存档兼容补丁与退役类型占位，从早期版本（包含曾有城镇管理/直接指挥功能的存档）升级时可安全读取旧存档并在下次保存时自动清理退役数据。
-- 此分支沿用原模块 ID `Bannerlord.PartyAI`，可覆盖更新原版，但不要并列安装两个版本。
+- 本仓库沿用原模块 ID `Bannerlord.PartyAI`，可覆盖更新原版，但不要并列安装两个版本。
+
+## 开发、验证与单向同步上游
+
+本仓库已内置完整的本地校验脚本与 Claude Code 工作流（`CLAUDE.md`、`SPEC.md`、`.claude/rules/`、`.claude/skills/`、`.claude/settings.json`），方便后续自行开发与维护：
+
+### 本地构建与一键校验
+
+```bash
+# 运行全部校验（Release 编译 + 1.5.7 Harmony/反射目标元数据校验 + XML/中英文本地化一致性与禁区守卫）
+./scripts/verify.sh
+
+# 仅编译 Release
+dotnet build Bannerlord.PartyAI/Bannerlord.PartyAI.csproj -c Release
+
+# 查看 Bannerlord v1.5.7 参考程序集的任意类型签名
+dotnet run scripts/verify_targets.cs -- --dump TaleWorlds.CampaignSystem.Party.MobileParty
+```
+
+### 从上游单向合并更新
+
+本仓库后续由个人独立维护，**仅从上游 `adwitkow/Bannerlord.PartyAI` 单向拉取并选择性合并新版本适配与 AI 修复，不向上游推送或提交 PR**。
+
+建议按以下方式配置只读上游远程（禁止误推送到上游）：
+
+```bash
+git remote add upstream https://github.com/adwitkow/Bannerlord.PartyAI.git
+git remote set-url --push upstream no_push
+git fetch upstream
+```
+
+拉取上游提交后，可借助内置技能 `/sync-upstream`（`.claude/skills/sync-upstream/SKILL.md`）筛选并合并需要的补丁，确保：
+1. 不重新引入已裁剪功能（大地图接管、`1.4.x` 兼容层、在线模板导入、城镇管理/自动协防、重复的原生开关）；
+2. 不覆盖本仓库自维护功能（同伴智能换装、收益导向自动商队、定居点自动化、内置最优模板、战场 AI 指挥官与简中本地化）；
+3. 合并后 `./scripts/verify.sh` 全部通过再提交到本仓库。
 
 ## 上游项目与致谢
 
-本仓库基于 [adwitkow/Bannerlord.PartyAI](https://github.com/adwitkow/Bannerlord.PartyAI) 开发。原项目作者为 Adam Witkowski；大地图 Party AI 的核心架构、行为系统、设置界面和绝大部分基础代码均来自上游项目。
+本仓库最初 Fork 自 [adwitkow/Bannerlord.PartyAI](https://github.com/adwitkow/Bannerlord.PartyAI)，现作为个人独立维护版本持续演进（仅单向吸收上游的新版本兼容与核心修复）。原项目作者为 Adam Witkowski；大地图 Party AI 的核心架构、行为系统、设置界面和绝大部分基础代码均来自上游项目。
 
-感谢 Adam Witkowski 及所有上游贡献者长期维护和开放源代码。没有上游项目，本中文增强分支无法实现。
+感谢 Adam Witkowski 及所有上游贡献者长期维护和开放源代码。没有上游项目，本版本无法实现。
 
 原模组页面：[Nexus Mods - Party AI Controls](https://www.nexusmods.com/mountandblade2bannerlord/mods/6218)
 
