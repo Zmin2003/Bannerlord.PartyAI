@@ -73,6 +73,15 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
             return;
         }
 
+        if (party.MapFaction is not null
+            && targetSettlement.MapFaction is not null
+            && FactionManager.IsAtWarAgainstFaction(party.MapFaction, targetSettlement.MapFaction))
+        {
+            Message.OrderStoppedTargetEnemy(party, order);
+            settings.ClearOrder();
+            return;
+        }
+
         var shouldDefendPort = ShouldDefendPort(party, targetSettlement);
 
         if (!targetSettlement.IsUnderSiege && !shouldDefendPort)

@@ -27,6 +27,18 @@ internal class AiVisitSettlementBehaviorPatches
         .GetNestedType("SettlementNavigationData", BindingFlags.NonPublic | BindingFlags.Public);
     private static readonly FieldInfo? SettlementField = SettlementNavigationDataType?
         .GetField("Settlement", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+    private static readonly ConstructorInfo? SettlementNavigationDataCtor = SettlementNavigationDataType is null
+        ? null
+        : AccessTools.Constructor(
+            SettlementNavigationDataType,
+            [
+                typeof(float),
+                typeof(int),
+                typeof(Settlement),
+                typeof(MobileParty.NavigationType),
+                typeof(bool),
+                typeof(bool)
+            ]);
 
     public static void Apply(Harmony harmony)
     {
@@ -35,11 +47,16 @@ internal class AiVisitSettlementBehaviorPatches
                 .Postfix(GetApproximateVolunteersCanBeRecruitedDataFromSettlementPostfix);
 
         if (IsSuitableMethod is null
+            || !IsSuitableMethod.IsStatic
+            || IsSuitableMethod.GetParameters().Length != 2
             || GetNavigationMethod is null
+            || !GetNavigationMethod.IsStatic
+            || GetNavigationMethod.GetParameters().Length != 6
             || SettlementNavigationDataType is null
-            || SettlementField is null)
+            || SettlementField is null
+            || SettlementNavigationDataCtor is null)
         {
-            Debug.Print("[PartyAI] Skipping FillSettlementsToVisitWithDistancesAsDays patch: required AiVisitSettlementBehavior reflection targets not found.");
+            Debug.Print("[PartyAI] Skipping FillSettlementsToVisitWithDistancesAsDays patch: required AiVisitSettlementBehavior reflection targets or signatures did not match.");
             return;
         }
 
@@ -74,9 +91,8 @@ internal class AiVisitSettlementBehaviorPatches
             return;
         }
 
-        // If troop conversion or Full automation will convert recruited troops into template troops anyway, keep vanilla score.
-        if ((SubModule.PartySettingsManager.AllowTroopConversion
-                || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+        // If troop conversion will convert recruited troops into template troops anyway, keep vanilla score.
+        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(mobileParty)
             && heroSettings.PartyTemplate != null)
         {
             return;
@@ -145,8 +161,8 @@ internal class AiVisitSettlementBehaviorPatches
             || SubModule.PartySettingsManager is null
             || IsSuitableMethod is null
             || GetNavigationMethod is null
-            || SettlementNavigationDataType is null
             || SettlementField is null
+            || SettlementNavigationDataCtor is null
             || !SubModule.PartySettingsManager.IsHeroManageable(mobileParty.LeaderHero))
         {
             return;
@@ -173,55 +189,52 @@ internal class AiVisitSettlementBehaviorPatches
         }
 
         float radius = 0.5f * averageSpeed * (float)CampaignTime.HoursInDay;
-        var search = Settlement.StartFindingLocatablesAroundPosition(mobileParty.Position.ToVec2(), radius);
-        for (Settlement s = Settlement.FindNextLocatable(ref search); s != null; s = Settlement.FindNextLocatable(ref search))
+        try
         {
-            if (s.IsCastle || s.MapFaction == mobileParty.MapFaction || existing.Contains(s))
+            var search = Settlement.StartFindingLocatablesAroundPosition(mobileParty.Position.ToVec2(), radius);
+            for (Settlement s = Settlement.FindNextLocatable(ref search); s != null; s = Settlement.FindNextLocatable(ref search))
             {
-                continue;
-            }
+                if (s.IsCastle || s.MapFaction == mobileParty.MapFaction || existing.Contains(s))
+                {
+                    continue;
+                }
 
-            if (IsSuitableMethod.Invoke(null, [mobileParty, s]) is not true)
-            {
-                continue;
-            }
+                if (IsSuitableMethod.Invoke(null, [mobileParty, s]) is not true)
+                {
+                    continue;
+                }
 
-            var args = new object?[] { mobileParty, s, null, null, null, null };
-            GetNavigationMethod.Invoke(null, args);
-            if (args[2] is not MobileParty.NavigationType nav
-                || args[3] is not float dist
-                || args[4] is not bool isFromPort
-                || args[5] is not bool isTargetingPortBetter)
-            {
-                continue;
-            }
+                var args = new object?[] { mobileParty, s, null, null, null, null };
+                GetNavigationMethod.Invoke(null, args);
+                if (args[2] is not MobileParty.NavigationType nav
+                    || args[3] is not float dist
+                    || args[4] is not bool isFromPort
+                    || args[5] is not bool isTargetingPortBetter)
+                {
+                    continue;
+                }
 
-            if (nav == MobileParty.NavigationType.None || dist >= GetMaxDays(nav, averageSpeed))
-            {
-                continue;
-            }
+                if (nav == MobileParty.NavigationType.None || dist >= GetMaxDays(nav, averageSpeed))
+                {
+                    continue;
+                }
 
-            try
-            {
-                // SettlementNavigationData(float distance, int id, Settlement, NavigationType, bool isFromPort, bool isTargetingPortBetter)
-                object? navData = Activator.CreateInstance(
-                    SettlementNavigationDataType,
-                    dist,
-                    s.GetHashCode(),
-                    s,
-                    nav,
-                    isFromPort,
-                    isTargetingPortBetter);
+                object? navData = SettlementNavigationDataCtor.Invoke(
+                    [dist, s.GetHashCode(), s, nav, isFromPort, isTargetingPortBetter]);
                 if (navData is not null)
                 {
                     listToFill.Add(navData);
                     existing.Add(s);
                 }
             }
-            catch (Exception)
-            {
-                return;
-            }
+        }
+        catch (Exception ex) when (ex is KeyNotFoundException
+            or TargetInvocationException
+            or ArgumentException
+            or TargetParameterCountException
+            or MemberAccessException)
+        {
+            return;
         }
     }
 

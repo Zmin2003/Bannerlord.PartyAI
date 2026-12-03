@@ -59,8 +59,7 @@ internal class RecruitmentCampaignBehaviorPatches
         }
 
         // if we're going to convert the troop anyway, it doesn't matter
-        if ((SubModule.PartySettingsManager.AllowTroopConversion
-                || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(side1Party)
             && heroSettings.PartyTemplate != null)
         {
             return true;

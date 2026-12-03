@@ -51,14 +51,14 @@ internal static class VMUtilities
             RightLeaderHero = null!,
             LeftPartyMembersSizeLimit = leftParty != null ? leftParty.PartySizeLimit : leftSizeLimit,
             LeftPartyPrisonersSizeLimit = 0,
-            RightPartyMembersSizeLimit = (rightParty ?? PartyBase.MainParty) != null
-                ? (rightParty ?? PartyBase.MainParty).PartySizeLimit
+            RightPartyMembersSizeLimit = rightParty != null
+                ? rightParty.PartySizeLimit
                 : leftRoster.Count + rightRoster.Count,
             RightPartyPrisonersSizeLimit = 0,
             LeftPartyName = leftParty == null ? leftPartyName : leftParty.Name,
-            RightPartyName = (rightParty ?? PartyBase.MainParty) == null
+            RightPartyName = rightParty == null
                 ? rightPartyName
-                : (rightParty ?? PartyBase.MainParty).Name,
+                : rightParty.Name,
             TroopTransferableDelegate = transferableDelegate ?? IsTroopTransferable,
             PartyPresentationDoneButtonDelegate = doneDelegate,
             PartyPresentationDoneButtonConditionDelegate = doneCondition,

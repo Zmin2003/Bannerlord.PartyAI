@@ -38,8 +38,7 @@ public static class Recruitment
         }
 
         if (allowConversionFallback
-            && (SubModule.PartySettingsManager?.AllowTroopConversion == true
-                || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+            && CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
             && heroSettings.PartyTemplate != null)
         {
             return true;
@@ -323,9 +322,11 @@ public static class Recruitment
             .GetTroopRecruitmentCost(troop, buyer)
             .RoundedResultNumber;
         int wage = wageModel.GetCharacterWage(troop);
-        int availableGold = mobileParty == MobileParty.MainParty
+        int availableGold = (mobileParty == MobileParty.MainParty || mobileParty.IsGarrison)
             ? buyer.Gold
-            : Math.Min(buyer.Gold, mobileParty.PartyTradeGold);
+            : mobileParty.IsCaravan
+                ? Math.Max(0, mobileParty.PartyTradeGold - CampaignBehaviors.PartyAITroopRecruiter.CaravanTradeCapitalReserve)
+                : Math.Max(buyer.Gold, mobileParty.PartyTradeGold);
 
         return availableGold >= recruitmentCost
             && mobileParty.GetAvailableWageBudget() >= wage;

@@ -46,8 +46,7 @@ internal class PartyAiBattleRewardModel : BattleRewardModel
             }
 
             // If troop conversion will convert the prisoner into a template troop anyway, allow looting.
-            if ((SubModule.PartySettingsManager.AllowTroopConversion
-                    || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+            if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
                 && heroSettings.PartyTemplate != null)
             {
                 continue;

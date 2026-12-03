@@ -32,7 +32,8 @@ internal class PAIPrisonerRecruitmentCalculationModel : PrisonerRecruitmentCalcu
         }
 
         // the party template will cause the troop to be converted into something useful anyway
-        if (SubModule.PartySettingsManager.AllowTroopConversion && heroSettings.PartyTemplate != null)
+        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
+            && heroSettings.PartyTemplate != null)
         {
             return result;
         }

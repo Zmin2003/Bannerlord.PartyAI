@@ -48,10 +48,13 @@ internal class CaravansCampaignBehaviorPatches
             return;
         }
 
-        // Only enforce the whitelist if at least one filtered town is currently safe;
-        // otherwise let the caravan route to safe towns instead of stalling.
+        // Only enforce the whitelist if at least one OTHER filtered town is currently safe;
+        // otherwise let the caravan route to safe towns instead of stalling in its current town.
         bool hasSafeFilteredTown = settings.FilteredSettlements.Any(candidate =>
-            candidate is not null && !IsUnsafeForCaravan(caravanParty, candidate));
+            candidate is not null
+            && candidate.IsTown
+            && candidate != caravanParty.CurrentSettlement
+            && !IsUnsafeForCaravan(caravanParty, candidate));
 
         if (hasSafeFilteredTown)
         {

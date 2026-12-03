@@ -116,8 +116,12 @@ internal static class BuiltinTemplateCatalog
         IReadOnlyCollection<CharacterObject> targets,
         PartyComposition composition)
     {
-        if (targets.Count == 0
-            || manager.AllTemplates.Any(template => template.SourceId == sourceId))
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        if (manager.AllTemplates.Any(template => template.SourceId == sourceId))
         {
             return;
         }
@@ -128,7 +132,33 @@ internal static class BuiltinTemplateCatalog
             roster.AddToCounts(target, 1);
         }
 
+        string? logicalSuffix = GetBuiltInSuffix(sourceId);
+        PAICustomTemplate? legacyTemplate = logicalSuffix is null
+            ? null
+            : manager.AllTemplates.FirstOrDefault(template =>
+                template.IsBuiltIn
+                && string.Equals(GetBuiltInSuffix(template.SourceId), logicalSuffix, System.StringComparison.Ordinal));
+
+        if (legacyTemplate is not null)
+        {
+            legacyTemplate.UpdateBuiltIn(name, roster, composition, sourceId);
+            return;
+        }
+
         PAICustomTemplate template = new(name, roster, composition, sourceId);
         manager.AddPartyTemplate(template);
+    }
+
+    private static string? GetBuiltInSuffix(string? sourceId)
+    {
+        if (string.IsNullOrEmpty(sourceId) || !sourceId!.StartsWith("builtin:", System.StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        int secondColon = sourceId.IndexOf(':', "builtin:".Length);
+        return secondColon >= 0 && secondColon + 1 < sourceId.Length
+            ? sourceId.Substring(secondColon + 1)
+            : null;
     }
 }

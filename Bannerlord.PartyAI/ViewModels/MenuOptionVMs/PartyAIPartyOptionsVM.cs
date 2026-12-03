@@ -188,5 +188,9 @@ public class PartyAIPartyOptionsVM : PartyOptionsVMBase
         {
             Settings.SetFallbackOrder(_currentFallbackOrder.Behavior, _currentFallbackOrder.Target);
         }
+        else
+        {
+            Settings.SetFallbackOrder(PartyAiOrderType.None, null);
+        }
     }
 }

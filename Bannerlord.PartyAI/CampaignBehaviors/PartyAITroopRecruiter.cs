@@ -15,13 +15,24 @@ namespace Bannerlord.PartyAI.CampaignBehaviors;
 
 internal class PartyAITroopRecruiter : CampaignBehaviorBase
 {
-    private const int CaravanTradeCapitalReserve = 5000;
+    internal const int CaravanTradeCapitalReserve = 5000;
 
     private bool _firingEvent = false;
 
     internal static bool IsTroopConversionAllowedForParty(MobileParty? party)
     {
-        if (party?.LeaderHero is not Hero leader || SubModule.PartySettingsManager is null)
+        if (party is null || SubModule.PartySettingsManager is null)
+        {
+            return false;
+        }
+
+        if (party.IsGarrison)
+        {
+            return SubModule.PartySettingsManager.AllowTroopConversionForGarrisons
+                && SubModule.PartySettingsManager.IsGarrisonManageable(party.CurrentSettlement);
+        }
+
+        if (party.LeaderHero is not Hero leader)
         {
             return false;
         }
