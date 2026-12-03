@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using HarmonyLib.PatchBuilder;
 using TaleWorlds.CampaignSystem.ViewModelCollection.Party;
 using TaleWorlds.Localization;
@@ -18,6 +18,11 @@ internal class PartyVMPatches
 
     private static void TitleLblPostfix(ref string __result, PartyVM __instance)
     {
+        if (__instance is null)
+        {
+            return;
+        }
+
         if (__result != __instance.HeaderLbl)
         {
             __result = __instance.HeaderLbl;
@@ -28,18 +33,25 @@ internal class PartyVMPatches
     {
         try
         {
+            if (__instance?.PartyScreenLogic is null)
+            {
+                return;
+            }
+
             // refreshes text on done button tooltip if it didn't auto update itself
             if (!__instance.PartyScreenLogic.IsDoneActive())
             {
-                __instance.IsDoneDisabled = !__instance.PartyScreenLogic.IsDoneActive();
-                __instance.DoneHint.HintText = new TextObject("{=!}" + __instance.PartyScreenLogic.DoneReasonString);
-                __instance.OnPropertyChanged("DoneHint");
+                __instance.IsDoneDisabled = true;
+                if (__instance.DoneHint is not null)
+                {
+                    __instance.DoneHint.HintText = new TextObject("{=!}" + __instance.PartyScreenLogic.DoneReasonString);
+                    __instance.OnPropertyChanged("DoneHint");
+                }
                 __instance.OnPropertyChanged("IsDoneDisabled");
             }
         }
         catch
         {
-
         }
     }
 }

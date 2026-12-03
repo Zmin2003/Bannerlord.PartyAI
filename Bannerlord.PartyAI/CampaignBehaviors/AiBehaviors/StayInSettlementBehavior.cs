@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using System.Diagnostics.CodeAnalysis;
 using TaleWorlds.CampaignSystem;
@@ -29,6 +29,11 @@ public class StayInSettlementBehavior : PartyOrderBehaviorBase
         PartyAiOrder order,
         PartyThinkParams thinkParams)
     {
+        if (party is null || settings is null || order is null || thinkParams is null)
+        {
+            return;
+        }
+
         if (!ShouldContinueExecutingOrder(party, order, out var targetSettlement))
         {
             settings.ClearOrder();
@@ -66,7 +71,9 @@ public class StayInSettlementBehavior : PartyOrderBehaviorBase
             Message.OrderStoppedTargetInvalid(party, order);
             canContinue = false;
         }
-        else if (FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
+        else if (party.MapFaction is not null
+            && target.MapFaction is not null
+            && FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
         {
             Message.OrderStoppedTargetEnemy(party, order);
             canContinue = false;

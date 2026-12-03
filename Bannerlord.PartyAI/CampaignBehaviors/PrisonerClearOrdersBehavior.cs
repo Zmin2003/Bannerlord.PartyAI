@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 
@@ -17,6 +17,11 @@ internal class PrisonerClearOrdersBehavior : CampaignBehaviorBase
 
     private void OnHeroPrisonerTaken(PartyBase party, Hero prisoner)
     {
+        if (prisoner is null || SubModule.PartySettingsManager is null)
+        {
+            return;
+        }
+
         if (SubModule.PartySettingsManager.IsHeroManageable(prisoner))
         {
             PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(prisoner);

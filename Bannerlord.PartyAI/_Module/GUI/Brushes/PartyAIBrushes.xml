@@ -45,12 +45,6 @@
     </Layers>
   </Brush>
 
-  <Brush Name="PartyAI.Menu.Summary.Background">
-    <Layers>
-      <BrushLayer Name="Background" Sprite="BlankWhiteSquare_9" Color="#1E1914E6" />
-    </Layers>
-  </Brush>
-
   <Brush Name="PartyAI.Menu.EditButton">
     <Layers>
       <BrushLayer Name="Default" Sprite="Clan\edit_name_icon" Color="#BE945BFF" IsHidden="true" />

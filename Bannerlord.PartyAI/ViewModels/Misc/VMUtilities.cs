@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.GameState;
 using TaleWorlds.CampaignSystem.Party;
@@ -34,6 +34,9 @@ internal static class VMUtilities
         leftRoster ??= TroopRoster.CreateDummyTroopRoster();
         rightRoster ??= TroopRoster.CreateDummyTroopRoster();
 
+        doneCondition ??= (_, _, rightMemberRoster, _, _, _)
+            => IsTemplateRosterValid(rightMemberRoster);
+
         var initializationData = new PartyScreenLogicInitializationData
         {
             LeftOwnerParty = leftParty,
@@ -58,7 +61,7 @@ internal static class VMUtilities
                 : (rightParty ?? PartyBase.MainParty).Name,
             TroopTransferableDelegate = transferableDelegate ?? IsTroopTransferable,
             PartyPresentationDoneButtonDelegate = doneDelegate,
-            PartyPresentationDoneButtonConditionDelegate = doneCondition ?? IsTemplateRosterValid,
+            PartyPresentationDoneButtonConditionDelegate = doneCondition,
             PartyPresentationCancelButtonActivateDelegate = null!,
             PartyPresentationCancelButtonDelegate = cancelDelegate,
             IsDismissMode = false,
@@ -95,20 +98,13 @@ internal static class VMUtilities
         return false;
     }
 
-    internal static Tuple<bool, TextObject> IsTemplateRosterValid(TroopRoster leftMemberRoster, TroopRoster leftPrisonRoster, TroopRoster rightMemberRoster, TroopRoster rightPrisonRoster, int leftLimitNum, int rightLimitNum)
+    internal static Tuple<bool, TextObject> IsTemplateRosterValid(TroopRoster? rightMemberRoster)
     {
-        if (rightMemberRoster is null)
-        {
-            return new Tuple<bool, TextObject>(false, new TextObject("{=PAIAAm1PQy1}Not enough troops in template."));
-        }
-
-        if (rightMemberRoster.TotalManCount > 0)
+        if (rightMemberRoster is not null && rightMemberRoster.TotalManCount > 0)
         {
             return new Tuple<bool, TextObject>(true, TextObject.GetEmpty());
         }
-        else
-        {
-            return new Tuple<bool, TextObject>(false, new TextObject("{=PAIAAm1PQy1}Not enough troops in template."));
-        }
+
+        return new Tuple<bool, TextObject>(false, new TextObject("{=PAIAAm1PQy1}Not enough troops in template."));
     }
 }

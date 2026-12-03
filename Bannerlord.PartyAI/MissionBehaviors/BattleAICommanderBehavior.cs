@@ -35,6 +35,11 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     public override void OnMissionTick(float dt)
     {
+        if (Mission is null)
+        {
+            return;
+        }
+
         TryAutoEnable();
 
         if (IsTogglePressed())
@@ -55,10 +60,31 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         }
     }
 
+    public override void OnRemoveBehavior()
+    {
+        ResetState();
+        base.OnRemoveBehavior();
+    }
+
+    protected override void OnEndMission()
+    {
+        ResetState();
+        base.OnEndMission();
+    }
+
+    private void ResetState()
+    {
+        _originalControlStates.Clear();
+        _fireDisciplineOriginalOrders.Clear();
+        _smartTactic = null;
+        _isDelegated = false;
+    }
+
     private void TryAutoEnable()
     {
         if (_autoEnableAttempted
             || !AutoDelegateBattleCommand
+            || Mission is null
             || Mission.Mode != MissionMode.Battle
             || !Mission.IsDeploymentFinished)
         {
@@ -71,7 +97,7 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private bool EnableAiCommand(bool showUnavailableMessage)
     {
-        if (!TryGetPlayerTeam(out Team team))
+        if (!TryGetPlayerTeam(out Team? team) || team is null)
         {
             if (showUnavailableMessage)
             {
@@ -85,9 +111,15 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
         _originalControlStates.Clear();
         _fireDisciplineOriginalOrders.Clear();
-        foreach (Formation formation in team.FormationsIncludingEmpty)
+        if (team.FormationsIncludingEmpty is not null)
         {
-            _originalControlStates[formation] = formation.IsAIControlled;
+            foreach (Formation formation in team.FormationsIncludingEmpty)
+            {
+                if (formation is not null)
+                {
+                    _originalControlStates[formation] = formation.IsAIControlled;
+                }
+            }
         }
 
         team.DelegateCommandToAI();
@@ -104,8 +136,8 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private bool RestorePlayerControl()
     {
-        Team playerTeam = Mission.PlayerTeam;
-        Agent player = Mission.MainAgent;
+        Team? playerTeam = Mission?.PlayerTeam;
+        Agent? player = Mission?.MainAgent;
         if (playerTeam == null
             || player == null
             || !player.IsActive())
@@ -120,7 +152,7 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
         foreach (KeyValuePair<Formation, FiringOrder> state in _fireDisciplineOriginalOrders)
         {
-            if (state.Key.Team == playerTeam && state.Key.IsAIControlled)
+            if (state.Key is not null && state.Key.Team == playerTeam)
             {
                 state.Key.SetFiringOrder(state.Value);
             }
@@ -128,15 +160,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
         foreach (KeyValuePair<Formation, bool> state in _originalControlStates)
         {
-            if (state.Key.Team != playerTeam)
+            if (state.Key is null || state.Key.Team != playerTeam)
             {
                 continue;
             }
 
-            bool isPlayerFormation = playerTeam.IsPlayerGeneral
-                || (playerTeam.IsPlayerSergeant
-                    && (state.Key.PlayerOwner == player || state.Key == player.Formation));
-            state.Key.SetControlledByAI(isPlayerFormation ? false : state.Value);
+            state.Key.SetControlledByAI(state.Value);
         }
 
         _originalControlStates.Clear();
@@ -148,22 +177,28 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         return true;
     }
 
-    private bool TryGetPlayerTeam(out Team team)
+    private bool TryGetPlayerTeam(out Team? team)
     {
-        team = Mission.PlayerTeam;
-        return team != null
+        team = Mission?.PlayerTeam;
+        return Mission != null
+            && team != null
             && team.HasTeamAi
             && Mission.Mode == MissionMode.Battle
             && Mission.MissionTeamAIType != Mission.MissionTeamAITypeEnum.NoTeamAI
+            && !Mission.IsNavalBattle
+            && !Mission.IsNavalRaidBattle
             && Mission.IsDeploymentFinished;
     }
 
-    private void EnableSmartCommander(Team team)
+    private void EnableSmartCommander(Team? team)
     {
         if (team is null
             || team.TeamAI is null
             || !EnhancedBattleAi
+            || Mission is null
             || !Mission.IsFieldBattle
+            || Mission.IsNavalBattle
+            || Mission.IsNavalRaidBattle
             || HasExternalBattleAi())
         {
             return;
@@ -176,10 +211,11 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         _nextEnhancedTickTime = Mission.CurrentTime;
     }
 
-    private void DisableSmartCommander(Team team)
+    private void DisableSmartCommander(Team? team)
     {
-        if (_smartTactic == null || team.TeamAI == null)
+        if (_smartTactic == null || team?.TeamAI == null)
         {
+            _smartTactic = null;
             return;
         }
 
@@ -190,10 +226,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private void TickEnhancedAi()
     {
-        Team playerTeam = Mission.PlayerTeam;
+        Team? playerTeam = Mission?.PlayerTeam;
         if (_smartTactic == null
             || playerTeam == null
-            || Mission.CurrentTime < _nextEnhancedTickTime)
+            || playerTeam.TeamAI?.IsCurrentTactic(_smartTactic) != true
+            || playerTeam.FormationsIncludingEmpty is null
+            || Mission!.CurrentTime < _nextEnhancedTickTime)
         {
             return;
         }
@@ -205,12 +243,13 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         }
     }
 
-    private void ApplyFireDiscipline(Formation formation)
+    private void ApplyFireDiscipline(Formation? formation)
     {
         if (formation == null
             || formation.CountOfUnits == 0
             || !formation.IsAIControlled
             || formation.QuerySystem is null
+            || formation.CachedClosestEnemyFormation is null
             || (!formation.QuerySystem.IsRangedFormation && !formation.QuerySystem.IsRangedCavalryFormation))
         {
             return;
@@ -218,7 +257,10 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
         float effectiveRange = formation.QuerySystem.MissileRangeAdjusted;
         float distanceSquared = formation.CachedClosestEnemyFormationDistanceSquared;
-        if (effectiveRange <= 1f || float.IsNaN(distanceSquared))
+        if (effectiveRange <= 1f
+            || float.IsNaN(distanceSquared)
+            || float.IsInfinity(distanceSquared)
+            || distanceSquared < 0f)
         {
             return;
         }
@@ -249,9 +291,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         }
     }
 
-    private void ShowBattleAssessment(Team team)
+    private void ShowBattleAssessment(Team? team)
     {
-        if (_battleAssessmentShown || !Mission.IsFieldBattle || team?.QuerySystem is null)
+        if (_battleAssessmentShown
+            || Mission is null
+            || !Mission.IsFieldBattle
+            || team?.QuerySystem is null)
         {
             return;
         }
@@ -283,6 +328,14 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private bool IsTogglePressed()
     {
+        if (MBCommon.IsPaused
+            || Mission is null
+            || Mission.Mode != MissionMode.Battle
+            || !Mission.IsDeploymentFinished)
+        {
+            return false;
+        }
+
         InputKey key = BattleCommanderKey;
         return key != InputKey.Invalid
             && Input.IsKeyPressed(key)
@@ -299,7 +352,7 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private bool AutoDelegateBattleCommand => _settings?.AutoDelegateBattleCommand ?? true;
 
-    private bool EnhancedBattleAi => _settings?.EnhancedBattleAi ?? false;
+    private bool EnhancedBattleAi => _settings?.EnhancedBattleAi ?? true;
 
     private InputKey BattleCommanderModifierKey => _settings?.BattleCommanderModifierKey ?? InputKey.LeftControl;
 

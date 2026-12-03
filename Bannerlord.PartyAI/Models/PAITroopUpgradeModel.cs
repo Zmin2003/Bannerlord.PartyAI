@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain;
+using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Domain.Models;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,35 +12,15 @@ namespace Bannerlord.PartyAI.Models;
 
 internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 {
-    public override bool CanPartyUpgradeTroopToTarget(PartyBase party, CharacterObject character, CharacterObject target)
-    {
-        return BaseModel.CanPartyUpgradeTroopToTarget(party, character, target);
-    }
-
     public override bool DoesPartyHaveRequiredItemsForUpgrade(PartyBase party, CharacterObject upgradeTarget)
     {
-        if (party.Owner?.Equals(Hero.MainHero) ?? false)
+        if (party is null || (Hero.MainHero is not null && Hero.MainHero.Equals(party.Owner)))
         {
             return BaseModel.DoesPartyHaveRequiredItemsForUpgrade(party, upgradeTarget);
         }
 
         // let AI always upgrade regardless of items
         return true;
-    }
-
-    public override bool DoesPartyHaveRequiredPerksForUpgrade(PartyBase party, CharacterObject character, CharacterObject upgradeTarget, out PerkObject requiredPerk)
-    {
-        return BaseModel.DoesPartyHaveRequiredPerksForUpgrade(party, character, upgradeTarget, out requiredPerk);
-    }
-
-    public override ExplainedNumber GetGoldCostForUpgrade(PartyBase party, CharacterObject characterObject, CharacterObject upgradeTarget)
-    {
-        return BaseModel.GetGoldCostForUpgrade(party, characterObject, upgradeTarget);
-    }
-
-    public override int GetSkillXpFromUpgradingTroops(PartyBase party, CharacterObject troop, int numberOfTroops)
-    {
-        return BaseModel.GetSkillXpFromUpgradingTroops(party, troop, numberOfTroops);
     }
 
     public override float GetUpgradeChanceForTroopUpgrade(PartyBase party, CharacterObject troop, int upgradeTargetIndex)
@@ -55,11 +35,17 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
             return BaseModel.GetUpgradeChanceForTroopUpgrade(party, troop, upgradeTargetIndex);
         }
 
-        if (troop?.UpgradeTargets is null
+        if (troop.UpgradeTargets is null
             || upgradeTargetIndex < 0
             || upgradeTargetIndex >= troop.UpgradeTargets.Length)
         {
             return 0.00001f;
+        }
+
+        CharacterObject? upgradeTarget = troop.UpgradeTargets[upgradeTargetIndex];
+        if (upgradeTarget is null)
+        {
+            return 0f;
         }
 
         PartyAiEntitySettings heroSettings;
@@ -74,9 +60,12 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
         PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings, troop);
 
-        if (heroSettings.MaxTroopTier > 0 && troop.Tier >= heroSettings.MaxTroopTier) { return 0f; }
+        if (heroSettings.MaxTroopTier > 0 && troop.Tier >= heroSettings.MaxTroopTier)
+        {
+            return 0f;
+        }
 
-        if (Recruitment.ShouldRecruit(comp, heroSettings, troop.UpgradeTargets[upgradeTargetIndex], party))
+        if (Recruitment.ShouldRecruit(comp, heroSettings, upgradeTarget, party))
         {
             return 1f;
         }
@@ -88,16 +77,22 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
                 continue;
             }
 
-            if (Recruitment.ShouldRecruit(comp, heroSettings, troop.UpgradeTargets[i], party))
+            CharacterObject? siblingTarget = troop.UpgradeTargets[i];
+            if (siblingTarget is not null
+                && Recruitment.ShouldRecruit(comp, heroSettings, siblingTarget, party))
             {
                 return 0f;
             }
         }
 
-        if (heroSettings.PartyTemplate?.Troops?.Contains(troop.UpgradeTargets[upgradeTargetIndex]) ?? true)
+        if (heroSettings.PartyTemplate?.Troops?.Contains(upgradeTarget) ?? true)
         {
-            IEnumerable<FormationClass> newTargets = Recruitment.UpgradeTargets(troop.UpgradeTargets[upgradeTargetIndex], true, heroSettings.PartyTemplate).ConvertAll(c => FormationClassExtensions.FallbackClass(c.DefaultFormationClass)).Distinct();
-            IEnumerable<FormationClass> currentTargets = Recruitment.UpgradeTargets(troop, true, heroSettings.PartyTemplate).ConvertAll(c => FormationClassExtensions.FallbackClass(c.DefaultFormationClass)).Distinct();
+            var newTargets = Recruitment.UpgradeTargets(upgradeTarget, true, heroSettings.PartyTemplate)
+                .ConvertAll(c => c.DefaultFormationClass.FallbackClass())
+                .Distinct();
+            var currentTargets = Recruitment.UpgradeTargets(troop, true, heroSettings.PartyTemplate)
+                .ConvertAll(c => c.DefaultFormationClass.FallbackClass())
+                .Distinct();
             if (Enumerable.SequenceEqual(newTargets, currentTargets))
             {
                 return 1f;
@@ -107,16 +102,17 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
         return 0f;
     }
 
-    public override int GetXpCostForUpgrade(PartyBase party, CharacterObject characterObject, CharacterObject upgradeTarget)
-    {
-        return BaseModel.GetXpCostForUpgrade(party, characterObject, upgradeTarget);
-    }
-
     public override bool IsTroopUpgradeable(PartyBase party, CharacterObject character)
     {
         bool result = BaseModel.IsTroopUpgradeable(party, character);
 
-        if (!result || !IsPartyManaged(party))
+        // Never disable manual player upgrades in the vanilla Party screen;
+        // PlayerTroopUpgrader applies template/composition rules during auto-upgrade.
+        if (!result
+            || party is null
+            || party == PartyBase.MainParty
+            || character?.UpgradeTargets is null
+            || !IsPartyManaged(party))
         {
             return result;
         }
@@ -134,7 +130,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
     private static bool IsPartyManaged(PartyBase party)
     {
-        if (party is null)
+        if (party is null || SubModule.PartySettingsManager is null)
         {
             return false;
         }
@@ -158,4 +154,31 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
         return SubModule.PartySettingsManager.IsManageable(party.LeaderHero);
     }
+
+    #region Pass-through overrides
+    public override bool CanPartyUpgradeTroopToTarget(PartyBase party, CharacterObject character, CharacterObject target)
+    {
+        return BaseModel.CanPartyUpgradeTroopToTarget(party, character, target);
+    }
+
+    public override bool DoesPartyHaveRequiredPerksForUpgrade(PartyBase party, CharacterObject character, CharacterObject upgradeTarget, out PerkObject requiredPerk)
+    {
+        return BaseModel.DoesPartyHaveRequiredPerksForUpgrade(party, character, upgradeTarget, out requiredPerk);
+    }
+
+    public override ExplainedNumber GetGoldCostForUpgrade(PartyBase party, CharacterObject characterObject, CharacterObject upgradeTarget)
+    {
+        return BaseModel.GetGoldCostForUpgrade(party, characterObject, upgradeTarget);
+    }
+
+    public override int GetSkillXpFromUpgradingTroops(PartyBase party, CharacterObject troop, int numberOfTroops)
+    {
+        return BaseModel.GetSkillXpFromUpgradingTroops(party, troop, numberOfTroops);
+    }
+
+    public override int GetXpCostForUpgrade(PartyBase party, CharacterObject characterObject, CharacterObject upgradeTarget)
+    {
+        return BaseModel.GetXpCostForUpgrade(party, characterObject, upgradeTarget);
+    }
+    #endregion
 }

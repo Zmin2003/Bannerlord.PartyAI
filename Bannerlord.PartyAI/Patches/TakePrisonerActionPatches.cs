@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using HarmonyLib.PatchBuilder;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -18,7 +18,8 @@ internal class TakePrisonerActionPatches
 
     private static void ApplyInternalPrefix(PartyBase capturerParty, Hero prisonerCharacter, ref bool isEventCalled)
     {
-        if (!SubModule.PartySettingsManager.IsHeroManageable(capturerParty?.LeaderHero))
+        if (SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(capturerParty?.LeaderHero))
         {
             return;
         }
@@ -31,12 +32,9 @@ internal class TakePrisonerActionPatches
 
     private static void ApplyInternalPostfix(PartyBase capturerParty, Hero prisonerCharacter, bool isEventCalled)
     {
-        if (prisonerCharacter is null)
-        {
-            return;
-        }
-
-        if (!SubModule.PartySettingsManager.IsHeroManageable(capturerParty?.LeaderHero))
+        if (prisonerCharacter is null
+            || SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(capturerParty?.LeaderHero))
         {
             return;
         }

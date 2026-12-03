@@ -14,11 +14,13 @@ internal static class PlayerTroopUpgrader
 {
     internal static int UpgradeReadyTroops()
     {
-        PartyBase party = PartyBase.MainParty;
-        if (party?.MemberRoster is null || Hero.MainHero is null)
+        PartyBase? party = PartyBase.MainParty;
+        if (party?.MemberRoster is null || party.ItemRoster is null || Hero.MainHero is null)
         {
             return 0;
         }
+
+        HashSet<string>? lockedItemIds = HeroEquipmentOptimizer.GetLockedItemIds(MobileParty.MainParty);
 
         List<CharacterObject> troops = party.MemberRoster
             .GetTroopRoster()
@@ -36,7 +38,7 @@ internal static class PlayerTroopUpgrader
             }
 
             TroopRosterElement element = party.MemberRoster.GetElementCopyAtIndex(rosterIndex);
-            UpgradeOption? option = BestUpgrade(party, troop, element);
+            UpgradeOption? option = BestUpgrade(party, troop, element, lockedItemIds);
             if (!option.HasValue)
             {
                 continue;
@@ -50,7 +52,7 @@ internal static class PlayerTroopUpgrader
 
             if (option.Value.RequiredItemCategory is not null)
             {
-                RemoveRequiredItems(party, option.Value.RequiredItemCategory, count);
+                RemoveRequiredItems(party, option.Value.RequiredItemCategory, count, lockedItemIds);
             }
 
             party.MemberRoster.SetElementXp(
@@ -82,14 +84,16 @@ internal static class PlayerTroopUpgrader
     private static UpgradeOption? BestUpgrade(
         PartyBase party,
         CharacterObject troop,
-        TroopRosterElement element)
+        TroopRosterElement element,
+        HashSet<string>? lockedItemIds)
     {
-        var model = Campaign.Current.Models.PartyTroopUpgradeModel;
-        List<UpgradeOption> options = new();
-        if (troop.UpgradeTargets is null || !model.IsTroopUpgradeable(party, troop))
+        var model = Campaign.Current?.Models?.PartyTroopUpgradeModel;
+        if (model is null || troop.UpgradeTargets is null || !model.IsTroopUpgradeable(party, troop))
         {
             return null;
         }
+
+        List<UpgradeOption> options = new();
 
         for (int index = 0; index < troop.UpgradeTargets.Length; index++)
         {
@@ -123,7 +127,7 @@ internal static class PlayerTroopUpgrader
             {
                 count = Math.Min(
                     count,
-                    CountRequiredItems(party, target.UpgradeRequiresItemFromCategory));
+                    CountRequiredItems(party, target.UpgradeRequiresItemFromCategory, lockedItemIds));
             }
             if (count <= 0)
             {
@@ -147,17 +151,32 @@ internal static class PlayerTroopUpgrader
             .FirstOrDefault();
     }
 
-    private static int CountRequiredItems(PartyBase party, ItemCategory category)
+    private static int CountRequiredItems(
+        PartyBase party,
+        ItemCategory category,
+        HashSet<string>? lockedItemIds)
     {
         return party.ItemRoster
-            .Where(element => element.EquipmentElement.Item?.ItemCategory == category)
+            .Where(element => element.Amount > 0
+                && !element.EquipmentElement.IsEmpty
+                && !element.EquipmentElement.IsQuestItem
+                && !HeroEquipmentOptimizer.IsItemLocked(element.EquipmentElement, lockedItemIds)
+                && element.EquipmentElement.Item?.ItemCategory == category)
             .Sum(element => element.Amount);
     }
 
-    private static void RemoveRequiredItems(PartyBase party, ItemCategory category, int count)
+    private static void RemoveRequiredItems(
+        PartyBase party,
+        ItemCategory category,
+        int count,
+        HashSet<string>? lockedItemIds)
     {
         foreach (ItemRosterElement element in party.ItemRoster
-            .Where(element => element.EquipmentElement.Item?.ItemCategory == category)
+            .Where(element => element.Amount > 0
+                && !element.EquipmentElement.IsEmpty
+                && !element.EquipmentElement.IsQuestItem
+                && !HeroEquipmentOptimizer.IsItemLocked(element.EquipmentElement, lockedItemIds)
+                && element.EquipmentElement.Item?.ItemCategory == category)
             .OrderBy(element => element.EquipmentElement.Item.Value)
             .ToList())
         {

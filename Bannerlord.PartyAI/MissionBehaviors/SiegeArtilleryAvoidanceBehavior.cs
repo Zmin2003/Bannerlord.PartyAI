@@ -14,10 +14,11 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
     private const float Gravity = 9.81f;
     private const float MaximumReactionTime = 2.6f;
     private const float EvasionDuration = 2.2f;
+    private const float RaycastStepTime = 0.15f;
 
     private readonly PartyAIClanPartySettingsManager? _settings;
     private readonly Dictionary<Agent, float> _evadingAgents = new();
-    private readonly Dictionary<int, float> _processedMissiles = new();
+    private readonly Dictionary<int, TrackedMissile> _processedMissiles = new();
     private float _nextScanTime;
 
     internal SiegeArtilleryAvoidanceBehavior(PartyAIClanPartySettingsManager? settings)
@@ -27,6 +28,11 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
 
     public override void OnMissionTick(float dt)
     {
+        if (Mission is null)
+        {
+            return;
+        }
+
         // Release agents before the feature check: if the option is
         // switched off mid-battle (or the mission stops being a siege),
         // evading agents must be freed from scripted movement instead of
@@ -47,32 +53,55 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
         }
 
         _nextScanTime = Mission.CurrentTime + ScanInterval;
-        RemoveExpiredMissileRecords();
 
-        Team playerTeam = Mission.PlayerTeam;
-        if (playerTeam is null)
+        Team? playerTeam = Mission.PlayerTeam;
+        var missiles = Mission.MissilesList;
+        if (playerTeam is null || missiles is null)
         {
+            _processedMissiles.Clear();
             return;
         }
 
-        foreach (Mission.Missile missile in Mission.MissilesList)
+        HashSet<int> activeMissileIndices = new();
+        foreach (Mission.Missile missile in missiles)
+        {
+            if (missile is not null)
+            {
+                activeMissileIndices.Add(missile.Index);
+            }
+        }
+
+        PruneInactiveMissiles(activeMissileIndices);
+
+        foreach (Mission.Missile missile in missiles)
         {
             if (missile is null)
             {
                 continue;
             }
 
-            if (_processedMissiles.ContainsKey(missile.Index)
-                || !TryGetDangerRadius(missile, playerTeam, out float dangerRadius)
-                || !TryPredictImpact(missile, out Vec3 impact, out float timeToImpact)
+            Vec3 position = missile.GetPosition();
+            Vec3 velocity = missile.GetVelocity();
+            if (!position.IsValid || !velocity.IsValid)
+            {
+                continue;
+            }
+
+            if (IsAlreadyProcessedMissile(missile.Index, position, velocity))
+            {
+                continue;
+            }
+
+            if (!TryGetDangerRadius(missile, playerTeam, out float dangerRadius)
+                || !TryPredictImpact(position, velocity, out Vec3 impact, out float timeToImpact)
                 || timeToImpact < 0.12f
                 || timeToImpact > MaximumReactionTime)
             {
                 continue;
             }
 
-            _processedMissiles[missile.Index] = Mission.CurrentTime + 6f;
-            EvadeAgents(playerTeam, missile, impact, dangerRadius);
+            _processedMissiles[missile.Index] = new TrackedMissile(position, velocity.NormalizedCopy());
+            EvadeAgents(playerTeam, velocity, impact, dangerRadius);
         }
     }
 
@@ -90,17 +119,24 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
 
     private void EvadeAgents(
         Team playerTeam,
-        Mission.Missile missile,
+        Vec3 missileVelocity,
         Vec3 impact,
         float dangerRadius)
     {
+        if (playerTeam.TeamAgents is null)
+        {
+            return;
+        }
+
         float dangerRadiusSquared = dangerRadius * dangerRadius;
+        float maxElevationDelta = dangerRadius * 0.75f;
         Vec2 impactPosition = impact.AsVec2;
-        Vec2 missileDirection = missile.GetVelocity().AsVec2;
+        Vec2 missileDirection = missileVelocity.AsVec2;
 
         foreach (Agent agent in playerTeam.TeamAgents)
         {
             if (!CanEvade(agent)
+                || MathF.Abs(agent.Position.z - impact.z) > maxElevationDelta
                 || agent.Position.AsVec2.DistanceSquared(impactPosition) > dangerRadiusSquared)
             {
                 continue;
@@ -149,11 +185,11 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
         }
     }
 
-    private static bool CanEvade(Agent agent)
+    private bool CanEvade(Agent? agent)
     {
         if (agent is null
             || !agent.IsActive()
-            || agent == Mission.Current.MainAgent
+            || agent == Mission.MainAgent
             || agent.IsMount
             || agent.IsUsingGameObject
             || agent.IsDetachedFromFormation
@@ -163,7 +199,7 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
             return false;
         }
 
-        Agent enemy = agent.ImmediateEnemy;
+        Agent? enemy = agent.ImmediateEnemy;
         return enemy is null
             || enemy.Position.DistanceSquared(agent.Position) > 36f;
     }
@@ -174,7 +210,7 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
         out float dangerRadius)
     {
         dangerRadius = 0f;
-        Agent shooter = missile.ShooterAgent;
+        Agent? shooter = missile.ShooterAgent;
         if (shooter?.Team is not null && !shooter.Team.IsEnemyOf(playerTeam))
         {
             return false;
@@ -207,28 +243,52 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
     }
 
     private bool TryPredictImpact(
-        Mission.Missile missile,
+        Vec3 position,
+        Vec3 velocity,
         out Vec3 impact,
         out float timeToImpact)
     {
-        if (missile is null || Mission.Scene is null)
-        {
-            impact = default;
-            timeToImpact = 0f;
-            return false;
-        }
-
-        Vec3 position = missile.GetPosition();
-        Vec3 velocity = missile.GetVelocity();
         impact = position;
         timeToImpact = 0f;
 
-        if (!position.IsValid || !velocity.IsValid)
+        Scene? scene = Mission?.Scene;
+        if (scene is null)
         {
             return false;
         }
 
-        float groundHeight = Mission.Scene.GetGroundHeightAtPosition(position, BodyFlags.None);
+        // First trace ballistic segments against scene geometry (walls, towers, battlements, terrain).
+        Vec3 prevPos = position;
+        float maxHorizon = MaximumReactionTime + 0.5f;
+        for (float t = RaycastStepTime; t <= maxHorizon; t += RaycastStepTime)
+        {
+            Vec3 nextPos = new(
+                position.x + velocity.x * t,
+                position.y + velocity.y * t,
+                position.z + velocity.z * t - 0.5f * Gravity * t * t);
+
+            if (scene.RayCastForClosestEntityOrTerrain(
+                prevPos,
+                nextPos,
+                out float collisionDistance,
+                out Vec3 closestPoint,
+                0.1f,
+                BodyFlags.CommonCollisionExcludeFlagsForMissile))
+            {
+                float segmentLength = prevPos.Distance(nextPos);
+                float fraction = segmentLength > 0.001f
+                    ? MBMath.ClampFloat(collisionDistance / segmentLength, 0f, 1f)
+                    : 0f;
+                timeToImpact = (t - RaycastStepTime) + fraction * RaycastStepTime;
+                impact = closestPoint;
+                return true;
+            }
+
+            prevPos = nextPos;
+        }
+
+        // Fallback to analytical terrain intersection if raycast did not hit within the horizon.
+        float groundHeight = scene.GetGroundHeightAtPosition(position, BodyFlags.None);
         for (int iteration = 0; iteration < 2; iteration++)
         {
             float height = MathF.Max(0f, position.z - groundHeight);
@@ -244,12 +304,44 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
                 return false;
             }
 
-            impact = position + velocity * timeToImpact;
-            groundHeight = Mission.Scene.GetGroundHeightAtPosition(impact, BodyFlags.None);
+            impact = new Vec3(
+                position.x + velocity.x * timeToImpact,
+                position.y + velocity.y * timeToImpact,
+                groundHeight);
+            groundHeight = scene.GetGroundHeightAtPosition(impact, BodyFlags.None);
         }
 
         impact.z = groundHeight;
         return true;
+    }
+
+    private bool IsAlreadyProcessedMissile(int index, Vec3 position, Vec3 velocity)
+    {
+        if (!_processedMissiles.TryGetValue(index, out TrackedMissile tracked))
+        {
+            return false;
+        }
+
+        // Detect recycled missile index within the same scan window via abrupt position or direction jump.
+        Vec3 direction = velocity.NormalizedCopy();
+        bool sameMissile = position.DistanceSquared(tracked.LastPosition) <= 400f
+            && Vec3.DotProduct(direction, tracked.Direction) >= 0.5f;
+        if (sameMissile)
+        {
+            _processedMissiles[index] = new TrackedMissile(position, direction);
+            return true;
+        }
+
+        _processedMissiles.Remove(index);
+        return false;
+    }
+
+    private void PruneInactiveMissiles(HashSet<int> activeIndices)
+    {
+        foreach (int index in _processedMissiles.Keys.Where(id => !activeIndices.Contains(id)).ToList())
+        {
+            _processedMissiles.Remove(index);
+        }
     }
 
     private void ReleaseExpiredAgents()
@@ -279,18 +371,10 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
             }
         }
         _evadingAgents.Clear();
-    }
-
-    private void RemoveExpiredMissileRecords()
-    {
-        foreach (int index in _processedMissiles
-            .Where(pair => pair.Value <= Mission.CurrentTime)
-            .Select(pair => pair.Key)
-            .ToList())
-        {
-            _processedMissiles.Remove(index);
-        }
+        _processedMissiles.Clear();
     }
 
     private bool AvoidSiegeArtillery => _settings?.AvoidSiegeArtillery ?? true;
+
+    private readonly record struct TrackedMissile(Vec3 LastPosition, Vec3 Direction);
 }

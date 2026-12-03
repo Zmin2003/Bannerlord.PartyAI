@@ -1,11 +1,10 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels;
 using Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 using System;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.InputSystem;
@@ -81,15 +80,10 @@ internal class PAInformationManager : GlobalLayer
             {
                 _layer.ReleaseMovie(_movie);
                 _movie = null;
-            }
-
-            if (_movie == null)
-            {
                 UnloadSpriteCategories();
                 GameStateManager.Current?.UnregisterActiveStateDisableRequest(this);
                 MBCommon.UnPauseGameEngine();
             }
-            UnloadSpriteCategories();
         }
 
         private void SetLayerFocus(bool isFocused)
@@ -177,17 +171,6 @@ internal class PAInformationManager : GlobalLayer
         _layer1.RegisterState();
     }
 
-    public void ShowTownManagementOptionsInquiry(Action callback)
-    {
-        if (!CheckContext()) { return; }
-        _layer1.LoadMovie("PartyAITownManagementOptions", new TownManagementOptionsVM(() =>
-        {
-            _layer1.CloseQuery();
-            callback?.Invoke();
-        }));
-        _layer1.RegisterState();
-    }
-
     public void ShowPartyOptionsInquiry(PartyAiEntitySettings settings, Action callback)
     {
         if (!CheckContext()) { return; }
@@ -221,21 +204,6 @@ internal class PAInformationManager : GlobalLayer
         _layer2.RegisterState();
     }
 
-    public void ShowTownOptionsInquiry(
-        Settlement settlement,
-        PartyAiEntitySettings garrisonSettings,
-        Action callback)
-    {
-        if (!CheckContext() || settlement is null) { return; }
-        TownManagementSettlementSettings townSettings = SubModule.TownManagementBehavior.SettingsSnapshot(settlement);
-        _layer2.LoadMovie("PartyAITownOptions", new PartyAITownOptionsVM(settlement, garrisonSettings, townSettings, () =>
-        {
-            _layer2.CloseQuery();
-            callback?.Invoke();
-        }));
-        _layer2.RegisterState();
-    }
-
     public void ShowOrderQueueInquiry(PartyAiEntitySettings settings, Action callback)
     {
         if (!CheckContext()) { return; }
@@ -244,7 +212,6 @@ internal class PAInformationManager : GlobalLayer
         {
             _layer1.CloseQuery();
             callback?.Invoke();
-            _layer1.UnloadSpriteCategories();
         }));
         _layer1.RegisterState();
     }

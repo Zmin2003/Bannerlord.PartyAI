@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -23,6 +23,11 @@ public class VisitSettlementBehavior : PartyOrderBehaviorBase
         PartyAiOrder order,
         PartyThinkParams thinkParams)
     {
+        if (party is null || targetSettlement is null || settings is null || order is null || thinkParams is null)
+        {
+            return;
+        }
+
         if (!ShouldContinueExecutingOrder(party, order))
         {
             settings.ClearOrder();
@@ -72,7 +77,8 @@ public class VisitSettlementBehavior : PartyOrderBehaviorBase
 
     private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
     {
-        if (!IsPartyOrderRelevant(party, out var settings, out var order))
+        if (settlement is null
+            || !IsPartyOrderRelevant(party?.LeaderHero ?? hero, out var settings, out var order))
         {
             return;
         }
@@ -95,7 +101,9 @@ public class VisitSettlementBehavior : PartyOrderBehaviorBase
             Message.OrderStoppedTargetInvalid(party, order);
             canContinue = false;
         }
-        else if (FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
+        else if (party.MapFaction is not null
+            && target.MapFaction is not null
+            && FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
         {
             Message.OrderStoppedTargetEnemy(party, order);
             canContinue = false;

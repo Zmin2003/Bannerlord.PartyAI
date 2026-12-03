@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using Helpers;
 using System.Diagnostics.CodeAnalysis;
@@ -26,19 +26,20 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
 
     protected bool IsPartyOrderRelevant(
         Hero? hero,
-        [NotNullWhen(true)]out PartyAiEntitySettings? settings,
-        [NotNullWhen(true)]out PartyAiOrder? order)
+        [NotNullWhen(true)] out PartyAiEntitySettings? settings,
+        [NotNullWhen(true)] out PartyAiOrder? order)
     {
         order = null;
         settings = null;
 
-        if (!SubModule.PartySettingsManager.IsHeroManageable(hero))
+        if (SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return false;
         }
 
         settings = SubModule.PartySettingsManager.Settings(hero);
-        if (!settings.HasActiveOrder)
+        if (!settings.HasActiveOrder || settings.Order is null)
         {
             return false;
         }
@@ -53,18 +54,39 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
     }
 
     protected bool IsPartyOrderRelevant(
-        MobileParty party,
+        MobileParty? party,
         [NotNullWhen(true)] out PartyAiEntitySettings? settings,
         [NotNullWhen(true)] out PartyAiOrder? order)
     {
-        return IsPartyOrderRelevant(party?.LeaderHero, out settings, out order);
+        if (!IsPartyOrderRelevant(party?.LeaderHero, out settings, out order))
+        {
+            return false;
+        }
+
+        if (party is null || party.GetNumDaysForFoodToLast() <= 3)
+        {
+            settings = null;
+            order = null;
+            return false;
+        }
+
+        return true;
     }
 
     protected void AddBehaviorScore(AIBehaviorData behaviorData, float score, PartyThinkParams thinkParams)
     {
+        if (thinkParams is null)
+        {
+            return;
+        }
+
         if (thinkParams.TryGetBehaviorScore(in behaviorData, out float previousScore))
         {
-            thinkParams.SetBehaviorScore(in behaviorData, score + previousScore);
+            if (score > previousScore)
+            {
+                thinkParams.SetBehaviorScore(in behaviorData, score);
+            }
+
             return;
         }
 
@@ -77,12 +99,17 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
         AiBehavior behavior,
         PartyThinkParams thinkParams)
     {
+        if (party is null || targetSettlement is null || thinkParams is null)
+        {
+            return false;
+        }
+
         AiHelper.GetBestNavigationTypeAndAdjustedDistanceOfSettlementForMobileParty(
             party,
             targetSettlement,
             isTargetingPort: false,
             out var navigationType,
-            out var bestDistance,
+            out _,
             out var isFromPort);
 
         if (navigationType == MobileParty.NavigationType.None)
@@ -90,12 +117,8 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
             return false;
         }
 
-        PartyAiOrder? currentOrder = SubModule.PartySettingsManager
-            .Settings(party.LeaderHero)
-            .Order;
-        bool isAutomaticDefenseOrder = currentOrder?.AutomationToken > 0
-            && currentOrder.Behavior == PartyAiOrderType.DefendSettlement;
-        var willGatherArmy = !isAutomaticDefenseOrder
+        bool canGatherArmy = OrderType is PartyAiOrderType.BesiegeSettlement or PartyAiOrderType.DefendSettlement;
+        var willGatherArmy = canGatherArmy
             && thinkParams.PossibleArmyMembersUponArmyCreation?.Count > 5;
 
         AIBehaviorData aibehaviorData = new AIBehaviorData(
@@ -117,6 +140,11 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
         AiBehavior behavior,
         PartyThinkParams thinkParams)
     {
+        if (party is null || targetParty is null || thinkParams is null)
+        {
+            return false;
+        }
+
         bool isFromPort = false;
         bool isTargetingPort = false;
         MobileParty.NavigationType bestNavType = MobileParty.NavigationType.None;
@@ -146,7 +174,9 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
             return false;
         }
 
-        var willGatherArmy = thinkParams.PossibleArmyMembersUponArmyCreation?.Count > 5;
+        bool canGatherArmy = OrderType is PartyAiOrderType.BesiegeSettlement or PartyAiOrderType.DefendSettlement;
+        var willGatherArmy = canGatherArmy
+            && thinkParams.PossibleArmyMembersUponArmyCreation?.Count > 5;
 
         AIBehaviorData aibehaviorData = new AIBehaviorData(
             targetParty,

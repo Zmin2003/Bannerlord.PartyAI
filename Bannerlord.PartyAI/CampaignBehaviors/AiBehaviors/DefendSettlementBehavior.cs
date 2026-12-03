@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -26,6 +26,11 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
 
     private void OnSettlementOwnerChanged(Settlement settlement, bool openToClaim, Hero newOwner, Hero oldOwner, Hero capturerHero, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail)
     {
+        if (settlement is null || SubModule.PartySettingsManager is null)
+        {
+            return;
+        }
+
         foreach (PartyAiEntitySettings settings in SubModule.PartySettingsManager.HeroesWithOrders)
         {
             var order = settings.Order;
@@ -40,14 +45,15 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
                 continue;
             }
 
-            if (FactionManager.IsAtWarAgainstFaction(hero.MapFaction, settlement.MapFaction))
+            if (hero.MapFaction is not null
+                && settlement.MapFaction is not null
+                && FactionManager.IsAtWarAgainstFaction(hero.MapFaction, settlement.MapFaction))
             {
                 if (hero.PartyBelongedTo is MobileParty party)
                 {
                     Message.OrderStoppedTargetEnemy(party, order);
                 }
                 settings.ClearOrder();
-                RestoreAfterAutomaticFailure(hero, order);
             }
         }
     }
@@ -64,7 +70,6 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
         {
             Message.OrderStoppedTargetInvalid(party, order);
             settings.ClearOrder();
-            RestoreAfterAutomaticFailure(party.LeaderHero, order);
             return;
         }
 
@@ -73,11 +78,6 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
         if (!targetSettlement.IsUnderSiege && !shouldDefendPort)
         {
             _stayInSettlementBehavior.HandleStayInSettlement(party, settings, order, thinkParams);
-            if (order.AutomationToken > 0
-                && settings.Order?.AutomationToken != order.AutomationToken)
-            {
-                RestoreAfterAutomaticFailure(party.LeaderHero, order);
-            }
             return;
         }
 
@@ -85,19 +85,6 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
         {
             Message.OrderStoppedTargetUnreachable(party, order);
             settings.ClearOrder();
-            RestoreAfterAutomaticFailure(party.LeaderHero, order);
-        }
-    }
-
-    private static void RestoreAfterAutomaticFailure(
-        Hero? hero,
-        PartyAiOrder order)
-    {
-        if (order.AutomationToken > 0)
-        {
-            SubModule.AutoDefenseBehavior?.HandleAutomaticOrderFailure(
-                hero,
-                order.AutomationToken);
         }
     }
 

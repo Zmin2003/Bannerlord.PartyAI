@@ -1,5 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+using Helpers;
+using System;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Map;
@@ -48,10 +48,15 @@ public static class Navigation
     }
 
     private static Settlement? FindNearestSettlement(
-        IMapPoint mapPoint,
+        IMapPoint? mapPoint,
         Func<Settlement, bool>? condition,
         MobileParty.NavigationType navCapability = MobileParty.NavigationType.Default)
     {
+        if (mapPoint is null || Settlement.All is null)
+        {
+            return null;
+        }
+
         var sanitizedNavType = SanitizeNavigationType(navCapability);
 
         var query = Settlement.All.AsEnumerable();
@@ -61,22 +66,21 @@ public static class Navigation
             query = query.Where(condition);
         }
 
-        List<Settlement> candidates = query
+        var fewClosest = query
             .OrderBy(settlement =>
                 DistanceHelper.FindClosestDistanceFromMapPointToSettlement(
                     mapPoint,
                     settlement,
                     sanitizedNavType,
                     out _))
-            .ToList();
+            .Take(5)
+            .ToArray();
 
-        // Vary the pick slightly, but never skip past the last candidate:
-        // with fewer candidates than the random skip, Skip() used to return
-        // null even though valid targets existed, and callers treated that
-        // as "no valid targets" and cleared the order.
-        int skip = candidates.Count > 1
-            ? MBRandom.RandomInt(Math.Min(5, candidates.Count))
-            : 0;
-        return candidates.Skip(skip).FirstOrDefault();
+        if (fewClosest.Length <= 1)
+        {
+            return fewClosest.FirstOrDefault();
+        }
+
+        return fewClosest[MBRandom.RandomInt(fewClosest.Length)];
     }
 }

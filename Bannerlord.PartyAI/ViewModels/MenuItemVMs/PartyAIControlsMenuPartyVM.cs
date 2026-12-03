@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels.Components;
 using Bannerlord.PartyAI.ViewModels.Dialogs;
@@ -160,11 +160,13 @@ public class PartyAIControlsMenuPartyVM : ViewModel
 
     public void EditPartyTemplate()
     {
-        SelectTemplate.Select(Settings, delegate
-        {
-            OnPropertyChangedWithValue(TemplateName, "TemplateName");
-            RefreshValues();
-        });
+        AssignTemplateModal.Show(
+            Settings,
+            onConfirm: () =>
+            {
+                OnPropertyChangedWithValue(TemplateName, "TemplateName");
+                RefreshValues();
+            });
     }
 
     public void OpenOrderQueue()

@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -41,14 +41,6 @@ internal class PatrolAroundSettlementBehavior : PartyOrderBehaviorBase
             settings.ClearOrder();
             return;
         }
-
-#if LOWER_THAN_1_5
-        if (party.Objective != MobileParty.PartyObjective.Defensive)
-        {
-            settings.CachedPartyObjective = party.Objective;
-            party.SetPartyObjective(MobileParty.PartyObjective.Defensive);
-        }
-#endif
     }
 
     private bool ShouldContinueExecutingOrder(
@@ -63,7 +55,9 @@ internal class PatrolAroundSettlementBehavior : PartyOrderBehaviorBase
             Message.OrderStoppedTargetInvalid(party, order);
             canContinue = false;
         }
-        else if (FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
+        else if (party.MapFaction is not null
+            && target.MapFaction is not null
+            && FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
         {
             Message.OrderStoppedTargetEnemy(party, order);
             canContinue = false;

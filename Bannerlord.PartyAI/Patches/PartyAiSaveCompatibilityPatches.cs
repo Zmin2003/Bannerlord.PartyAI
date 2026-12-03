@@ -59,7 +59,7 @@ internal static class PartyAiSaveCompatibilityPatches
 
     private static void AfterVariableRead(object __instance)
     {
-        if (!_memberLoadDataType.IsInstanceOfType(__instance))
+        if (__instance is null || !_memberLoadDataType.IsInstanceOfType(__instance))
         {
             return;
         }
@@ -70,7 +70,13 @@ internal static class PartyAiSaveCompatibilityPatches
             return;
         }
 
-        int localSaveId = Convert.ToInt32(_localSaveIdField.GetValue(memberSaveId));
+        object? rawLocalSaveId = _localSaveIdField.GetValue(memberSaveId);
+        if (rawLocalSaveId is null)
+        {
+            return;
+        }
+
+        int localSaveId = Convert.ToInt32(rawLocalSaveId);
         if (localSaveId != 9)
         {
             return;

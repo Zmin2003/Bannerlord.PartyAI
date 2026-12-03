@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Bannerlord.PartyAI.Domain.Models;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -25,7 +25,7 @@ public class PAICustomTemplate
             {
                 foreach (CharacterObject troop in Troops ?? [])
                 {
-                    if (troop is null)
+                    if (troop?.Culture is null)
                     {
                         continue;
                     }
@@ -53,8 +53,6 @@ public class PAICustomTemplate
         Troops = ResolveTroops().ToList();
 
         RecommendedComposition?.ApplyTemplate(this, out _);
-
-        SubModule.PartySettingsManager.AddPartyTemplate(this);
     }
 
     internal IEnumerable<CharacterObject> ResolveTroops()

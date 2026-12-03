@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain;
+using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using System;
@@ -15,7 +15,30 @@ namespace Bannerlord.PartyAI.CampaignBehaviors;
 
 internal class PartyAITroopRecruiter : CampaignBehaviorBase
 {
+    private const int CaravanTradeCapitalReserve = 5000;
+
     private bool _firingEvent = false;
+
+    internal static bool IsTroopConversionAllowedForParty(MobileParty? party)
+    {
+        if (party?.LeaderHero is not Hero leader || SubModule.PartySettingsManager is null)
+        {
+            return false;
+        }
+
+        if (party.IsCaravan)
+        {
+            return SubModule.PartySettingsManager.AllowCaravanConversion(leader);
+        }
+
+        if (party == MobileParty.MainParty)
+        {
+            return SubModule.PartySettingsManager.AllowTroopConversion;
+        }
+
+        return SubModule.PartySettingsManager.AllowTroopConversion
+            && SubModule.PartySettingsManager.IsHeroManageable(leader);
+    }
 
     public override void SyncData(IDataStore dataStore)
     {
@@ -33,7 +56,8 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
     private void OnHourlyTickParty(MobileParty party)
     {
         var hero = party?.LeaderHero;
-        if (!SubModule.PartySettingsManager.IsHeroManageable(hero))
+        if (SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;
         }
@@ -44,30 +68,27 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
     private void OnLootDistributedToParty(PartyBase winnerParty, PartyBase defeatedParty, ItemRoster lootedItems)
     {
-        if ((!SubModule.PartySettingsManager.AllowTroopConversion
-             || !SubModule.PartySettingsManager.IsManageable(winnerParty?.LeaderHero))
-            && !SubModule.PartySettingsManager.AllowCaravanConversion(winnerParty?.LeaderHero))
+        if (winnerParty?.MobileParty is not MobileParty mobileParty
+            || winnerParty.LeaderHero is not Hero leader
+            || !IsTroopConversionAllowedForParty(mobileParty))
         {
             return;
         }
 
-        if (winnerParty?.LeaderHero == null)
-        {
-            return;
-        }
-
-        var heroSettings = SubModule.PartySettingsManager.Settings(winnerParty.LeaderHero);
+        var heroSettings = SubModule.PartySettingsManager.Settings(leader);
         if (heroSettings?.PartyTemplate == null)
         {
             return;
         }
 
-        ExchangeRoster(winnerParty.MemberRoster, heroSettings, winnerParty.LeaderHero, null);
+        ExchangeRoster(winnerParty.MemberRoster, heroSettings, leader, null);
     }
 
     private void DailyTickSettlement(Settlement settlement)
     {
-        if (settlement?.Town?.GarrisonParty?.MemberRoster == null || settlement?.Owner == null)
+        if (SubModule.PartySettingsManager is null
+            || settlement?.Town?.GarrisonParty?.MemberRoster == null
+            || settlement.Owner == null)
         {
             return;
         }
@@ -94,19 +115,15 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
     private void DailyTickParty(MobileParty party)
     {
-        if (party is null || party.LeaderHero is not Hero leader)
+        if (party is null
+            || party.LeaderHero is not Hero leader
+            || !IsTroopConversionAllowedForParty(party))
         {
             return;
         }
 
-        if ((!SubModule.PartySettingsManager.AllowTroopConversion
-            || !SubModule.PartySettingsManager.IsManageable(leader))
-            && !SubModule.PartySettingsManager.AllowCaravanConversion(leader))
+        if (party.MapEvent != null)
         {
-            return;
-        }
-
-        if (party.MapEvent != null) {
             return;
         }
 
@@ -122,26 +139,33 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
     private void OnTroopRecruited(Hero recruiter, Settlement settlement, Hero recruitmentSource, CharacterObject troop, int count)
     {
         if (_firingEvent
-            || (!SubModule.PartySettingsManager.AllowTroopConversion
-            && !SubModule.PartySettingsManager.AllowCaravanConversion(recruiter)))
+            || recruiter?.PartyBelongedTo is not MobileParty party
+            || troop is null
+            || count <= 0
+            || !IsTroopConversionAllowedForParty(party))
         {
             return;
         }
 
-        if (SubModule.PartySettingsManager.IsManageable(recruiter))
+        PartyAiEntitySettings heroSettings = SubModule.PartySettingsManager.Settings(recruiter);
+        if (heroSettings.PartyTemplate is null || heroSettings.TroopsConvertibleToday <= 0)
         {
-            PartyAiEntitySettings heroSettings = SubModule.PartySettingsManager.Settings(recruiter);
-            if (heroSettings.PartyTemplate != null && heroSettings.TroopsConvertibleToday > 0)
-            {
-                ExchangeClanTroops(recruiter, recruiter?.PartyBelongedTo?.MemberRoster, troop, count, true);
-                return;
-            }
+            return;
         }
+
+        if (heroSettings.PartyTemplate.Troops?.Contains(troop) == true
+            && !Recruitment.IsOverMaxTier(troop, heroSettings.MaxTroopTier))
+        {
+            return;
+        }
+
+        ExchangeClanTroops(recruiter, party.MemberRoster, troop, count, true);
     }
 
     private void DismissUnwantedTroops(PartyAiEntitySettings settings, MobileParty? party)
     {
-        if (party is null
+        if (party?.Party is null
+            || party.MemberRoster is null
             || !settings.DismissUnwantedTroops
             || party.PartySizeRatio < settings.DismissUnwantedTroopsPercentage)
         {
@@ -155,10 +179,6 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         }
 
         TroopRoster roster = party.MemberRoster;
-        if (roster is null || party.Party is null)
-        {
-            return;
-        }
 
         int gotRidOf = 0;
         while (gotRidOf < max)
@@ -186,6 +206,11 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             }
         }
 
+        if (gotRidOf >= max)
+        {
+            return;
+        }
+
         PartyComposition comp = Recruitment.GetPartyComposition(party.Party, settings);
         Dictionary<FormationClass, int> overages = new();
         foreach (FormationClass formation in new FormationClass[] { FormationClass.Infantry, FormationClass.Ranged, FormationClass.Cavalry, FormationClass.HorseArcher })
@@ -201,16 +226,26 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
         foreach (KeyValuePair<FormationClass, int> overage in overages.Where(o => o.Value > 0))
         {
+            if (gotRidOf >= max)
+            {
+                return;
+            }
+
+            int remainingOverage = overage.Value;
             List<TroopRosterElement> troops = roster.GetTroopRoster().ToList();
             troops.Shuffle();
 
             foreach (TroopRosterElement e in troops)
             {
+                if (gotRidOf >= max || remainingOverage <= 0)
+                {
+                    break;
+                }
+
                 if (e.Character is null || e.Character.IsHero)
                 {
                     continue;
                 }
-
 
                 var upgradeTargets = Recruitment.UpgradeTargets(
                     e.Character,
@@ -229,10 +264,11 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                     continue;
                 }
 
-                while (gotRidOf < max && roster.GetTroopCount(e.Character) > 0)
+                while (gotRidOf < max && remainingOverage > 0 && roster.GetTroopCount(e.Character) > 0)
                 {
                     roster.RemoveTroop(e.Character, 1);
                     gotRidOf++;
+                    remainingOverage--;
                     roster.RemoveZeroCounts();
                 }
             }
@@ -276,8 +312,10 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
     internal int BalancePartyNow(MobileParty party, PartyAiEntitySettings settings)
     {
         if (party?.MemberRoster is null
+            || party.Party is null
             || party.LeaderHero is null
-            || settings?.PartyTemplate is null)
+            || settings?.PartyTemplate is null
+            || !IsTroopConversionAllowedForParty(party))
         {
             return 0;
         }
@@ -366,6 +404,11 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         Settlement? settlement = null,
         FormationClass? excludedReplacementFormation = null)
     {
+        if (SubModule.PartySettingsManager is null)
+        {
+            return;
+        }
+
         if (owner?.PartyBelongedTo?.Party == null && settlement == null)
         {
             return;
@@ -421,6 +464,8 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         {
             return;
         }
+
+        bool isCaravan = settlement == null && party.MobileParty?.IsCaravan == true;
 
         while (count > 0 && heroSettings.TroopsConvertibleToday > 0)
         {
@@ -483,17 +528,26 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             int costDifference = 0;
             if (settlement == null)
             {
-                int troopCost = Campaign.Current.Models.PartyWageModel
-                    .GetTroopRecruitmentCost(troop, owner!)
+                var wageModel = Campaign.Current?.Models?.PartyWageModel;
+                if (wageModel is null || owner is null)
+                {
+                    return;
+                }
+
+                int troopCost = wageModel
+                    .GetTroopRecruitmentCost(troop, owner)
                     .RoundedResultNumber;
-                int replacementCost = Campaign.Current.Models.PartyWageModel
-                    .GetTroopRecruitmentCost(replacement, owner!)
+                int replacementCost = wageModel
+                    .GetTroopRecruitmentCost(replacement, owner)
                     .RoundedResultNumber;
                 costDifference = replacementCost - troopCost;
 
                 if (costDifference > 0)
                 {
-                    amount = Math.Min(amount, owner!.Gold / costDifference);
+                    int availableGold = isCaravan
+                        ? Math.Max(0, party.MobileParty!.PartyTradeGold - CaravanTradeCapitalReserve)
+                        : Math.Max(0, owner.Gold);
+                    amount = Math.Min(amount, availableGold / costDifference);
                     if (amount <= 0)
                     {
                         return;
@@ -509,21 +563,43 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
             if (settlement == null && costDifference != 0)
             {
-                if (costDifference > 0)
+                if (isCaravan)
                 {
-                    GiveGoldAction.ApplyBetweenCharacters(
-                        owner!,
-                        null,
-                        costDifference * amount,
-                        disableNotification: true);
+                    if (costDifference > 0)
+                    {
+                        GiveGoldAction.ApplyForPartyToCharacter(
+                            party,
+                            null,
+                            costDifference * amount,
+                            disableNotification: true);
+                    }
+                    else
+                    {
+                        GiveGoldAction.ApplyForCharacterToParty(
+                            null,
+                            party,
+                            -costDifference * amount,
+                            disableNotification: true);
+                    }
                 }
                 else
                 {
-                    GiveGoldAction.ApplyBetweenCharacters(
-                        null,
-                        owner!,
-                        -costDifference * amount,
-                        disableNotification: true);
+                    if (costDifference > 0)
+                    {
+                        GiveGoldAction.ApplyBetweenCharacters(
+                            owner!,
+                            null,
+                            costDifference * amount,
+                            disableNotification: true);
+                    }
+                    else
+                    {
+                        GiveGoldAction.ApplyBetweenCharacters(
+                            null,
+                            owner!,
+                            -costDifference * amount,
+                            disableNotification: true);
+                    }
                 }
             }
 

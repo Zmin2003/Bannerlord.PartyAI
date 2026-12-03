@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.Library;
@@ -19,7 +19,7 @@ internal class JoiningArmyClearOrdersBehavior : CampaignBehaviorBase
 
     private void OnPartyJoinedArmy(MobileParty mobileParty)
     {
-        if (mobileParty is null)
+        if (mobileParty is null || SubModule.PartySettingsManager is null)
         {
             return;
         }
@@ -33,7 +33,12 @@ internal class JoiningArmyClearOrdersBehavior : CampaignBehaviorBase
             return;
         }
 
-        var order = SubModule.PartySettingsManager.Settings(leaderHero).Order;
+        PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leaderHero);
+        var order = settings.Order;
+        if (order is null)
+        {
+            return;
+        }
 
         var partyText = mobileParty.Name;
         var orderText = OrderVerbalizer.GetStatusText(order);
@@ -48,7 +53,6 @@ internal class JoiningArmyClearOrdersBehavior : CampaignBehaviorBase
 
         InformationManager.DisplayMessage(new InformationMessage(text.ToString(), Colors.Magenta));
 
-        PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leaderHero);
         settings.ClearAllOrders();
     }
 }

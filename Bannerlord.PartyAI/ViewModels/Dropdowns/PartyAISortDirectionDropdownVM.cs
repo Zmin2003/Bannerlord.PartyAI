@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using TaleWorlds.Core.ViewModelCollection.Selector;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -67,6 +67,11 @@ public class PartyAISortDirectionDropdownVM : ViewModel
 
     private void OnSortSelected(SelectorVM<PartyAISortDirectionSelectorItemVM> selector)
     {
+        if (selector?.SelectedItem is null)
+        {
+            return;
+        }
+
         SortDirection = selector.SelectedItem.SortDirection;
         _onSort?.Invoke(SortDirection);
     }

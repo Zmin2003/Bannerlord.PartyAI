@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using System.Diagnostics.CodeAnalysis;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -45,12 +45,14 @@ public class EscortBehavior : PartyOrderBehaviorBase
         var target = order.Target as MobileParty;
 
         var canContinue = true;
-        if (target is null)
+        if (target is null || target == party || !target.IsActive)
         {
             Message.OrderStoppedTargetInvalid(party, order);
             canContinue = false;
         }
-        else if (FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
+        else if (party.MapFaction is not null
+            && target.MapFaction is not null
+            && FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
         {
             Message.OrderStoppedTargetEnemy(party, order);
             canContinue = false;

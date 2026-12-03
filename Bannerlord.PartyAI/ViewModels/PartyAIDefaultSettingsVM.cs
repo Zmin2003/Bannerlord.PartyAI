@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels.Components;
 using Bannerlord.PartyAI.ViewModels.Dialogs;
@@ -60,7 +60,7 @@ public class PartyAIDefaultSettingsVM : ViewModel
             });
         }
 
-        public void EditPartyTemplate() => SelectTemplate.Select(_settings, RefreshValues);
+        public void EditPartyTemplate() => AssignTemplateModal.Show(_settings, onConfirm: RefreshValues);
 
         public void EditPartyOptions()
         {
