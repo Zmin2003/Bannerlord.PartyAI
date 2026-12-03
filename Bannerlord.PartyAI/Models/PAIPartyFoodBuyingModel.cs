@@ -1,4 +1,4 @@
-﻿using TaleWorlds.CampaignSystem.ComponentInterfaces;
+using TaleWorlds.CampaignSystem.ComponentInterfaces;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.Core;
@@ -15,6 +15,13 @@ internal class PAIPartyFoodBuyingModel : PartyFoodBuyingModel
 
     public override void FindItemToBuy(MobileParty mobileParty, Settlement settlement, out ItemRosterElement itemRosterElement, out float itemElementsPrice)
     {
+        if (mobileParty is null || settlement is null)
+        {
+            itemRosterElement = ItemRosterElement.Invalid;
+            itemElementsPrice = 0f;
+            return;
+        }
+
         BaseModel.FindItemToBuy(mobileParty, settlement, out itemRosterElement, out itemElementsPrice);
     }
 }

@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain;
+using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Domain.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.ComponentInterfaces;
@@ -8,6 +8,46 @@ namespace Bannerlord.PartyAI.Models;
 
 internal class PAIPrisonerRecruitmentCalculationModel : PrisonerRecruitmentCalculationModel
 {
+    public override bool IsPrisonerRecruitable(PartyBase party, CharacterObject character, out int conformityNeeded)
+    {
+        if (party is null || character is null)
+        {
+            conformityNeeded = 0;
+            return false;
+        }
+
+        bool result = BaseModel.IsPrisonerRecruitable(party, character, out conformityNeeded);
+
+        if (SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(party.LeaderHero))
+        {
+            return result;
+        }
+
+        PartyAiEntitySettings heroSettings = SubModule.PartySettingsManager.Settings(party.LeaderHero);
+
+        if (!heroSettings.AllowRecruitment)
+        {
+            return false;
+        }
+
+        // the party template will cause the troop to be converted into something useful anyway
+        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
+            && heroSettings.PartyTemplate != null)
+        {
+            return result;
+        }
+
+        PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings);
+        if (!Recruitment.ShouldRecruit(comp, heroSettings, character, party))
+        {
+            result = false;
+        }
+
+        return result;
+    }
+
+    #region Pass-through overrides
     public override int CalculateRecruitableNumber(PartyBase party, CharacterObject character)
     {
         return BaseModel.CalculateRecruitableNumber(party, character);
@@ -23,54 +63,14 @@ internal class PAIPrisonerRecruitmentCalculationModel : PrisonerRecruitmentCalcu
         return BaseModel.GetConformityNeededToRecruitPrisoner(character);
     }
 
-#if LOWER_THAN_1_5
-    public override int GetPrisonerRecruitmentMoraleEffect(PartyBase party, CharacterObject character, int num)
-#else
     public override float GetPrisonerRecruitmentMoraleEffect(PartyBase party, CharacterObject character, int num)
-#endif
     {
         return BaseModel.GetPrisonerRecruitmentMoraleEffect(party, character, num);
-    }
-
-    public override bool IsPrisonerRecruitable(PartyBase party, CharacterObject character, out int conformityNeeded)
-    {
-        if (party is null)
-        {
-            conformityNeeded = 0;
-            return false;
-        }
-
-        bool result = BaseModel.IsPrisonerRecruitable(party, character, out conformityNeeded);
-
-        if (!SubModule.PartySettingsManager.IsHeroManageable(party.LeaderHero))
-        {
-            return result;
-        }
-
-        PartyAiEntitySettings heroSettings = SubModule.PartySettingsManager.Settings(party.LeaderHero);
-        PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings);
-
-        if (!heroSettings.AllowRecruitment)
-        {
-            return false;
-        }
-
-        // the party template will cause the troop to be converted into something useful anyway
-        if (SubModule.PartySettingsManager.AllowTroopConversion && heroSettings.PartyTemplate != null)
-        {
-            return result;
-        }
-
-        if (!Recruitment.ShouldRecruit(comp, heroSettings, character, party))
-        {
-            result = false;
-        }
-
-        return result;
     }
 
     public override bool ShouldPartyRecruitPrisoners(PartyBase party)
     {
         return BaseModel.ShouldPartyRecruitPrisoners(party);
     }
+    #endregion
 }

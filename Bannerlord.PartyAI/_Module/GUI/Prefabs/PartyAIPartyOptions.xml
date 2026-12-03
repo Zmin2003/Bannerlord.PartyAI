@@ -53,11 +53,8 @@
 					</Children>
 				</ListPanel>
 
-				<PartyAIOptionToggle Parameter.DataSource="{AllowJoinArmiesToggle}" />
-				<PartyAIOptionToggle Parameter.DataSource="{AllowDonateTroopsToggle}" />
 				<PartyAIOptionToggle Parameter.DataSource="{AllowTakeTroopsFromSettlementToggle}" />
 				<PartyAIOptionToggle Parameter.DataSource="{AllowSiegingToggle}" />
-				<PartyAIOptionToggle Parameter.DataSource="{AllowRaidVillagesToggle}" />
 				<PartyAIOptionToggle Parameter.DataSource="{AllowLordPrisonersToggle}" />
 				<PartyAIOptionToggle Parameter.DataSource="{AllowRecruitmentToggle}" />
 				<PartyAIOptionToggle Parameter.DataSource="{RecruitFromEnemySettlementsToggle}" />

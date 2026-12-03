@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
 using TaleWorlds.CampaignSystem.Party;
@@ -14,14 +14,16 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
 
     private void OnHourlyTickParty(MobileParty party)
     {
-        if (party is null)
+        if (party is null || SubModule.PartySettingsManager is null)
         {
             return;
         }
 
         var army = party.Army;
         var hero = party.LeaderHero;
-        if (army is null || !SubModule.PartySettingsManager.IsHeroManageable(hero))
+        if (army is null
+            || party == army.LeaderParty
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;
         }
@@ -45,10 +47,7 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
             return false;
         }
 
-        var illegalRaiding = !settings.AllowRaidVillages && IsArmyRaiding(army);
-        var illegalSiege = !settings.AllowSieging && IsArmyBesieging(army);
-
-        return !settings.AllowJoinArmies || illegalRaiding || illegalSiege;
+        return !settings.AllowSieging && IsArmyBesieging(army);
     }
 
     private static void LeaveArmy(MobileParty party)
@@ -73,19 +72,9 @@ internal class PreventIllegalMovesInArmyBehavior : CampaignBehaviorBase
         ChangeClanInfluenceAction.Apply(leaderHero.Clan, influence);
     }
 
-    private static bool IsArmyRaiding(Army army)
+    private static bool IsArmyBesieging(Army? army)
     {
-        if (army == null)
-        {
-            return false;
-        }
-
-        return army.ArmyType == Army.ArmyTypes.Raider;
-    }
-
-    private static bool IsArmyBesieging(Army army)
-    {
-        if (army == null)
+        if (army is null)
         {
             return false;
         }

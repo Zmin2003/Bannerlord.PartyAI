@@ -1,6 +1,7 @@
-﻿using Bannerlord.PartyAI.Domain;
+using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -13,7 +14,7 @@ namespace Bannerlord.PartyAI.CampaignBehaviors.AiBehaviors;
 
 internal class RecruitmentBehavior : PartyOrderBehaviorBase
 {
-    private const int RecruitmentSettlementCooldownDays = 10;
+    private const int RecruitmentSettlementCooldownDays = 3;
 
     private List<PAISettlementVisitLog> _recentlyRecruitedFromSettlements = new();
 
@@ -31,6 +32,7 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
     {
         if (party is null
             || party.LeaderHero is not Hero hero
+            || SubModule.PartySettingsManager is null
             || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;
@@ -46,11 +48,12 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         // An old save without this key loads it as null; the daily tick
         // and recruitment checks use it unconditionally.
         _recentlyRecruitedFromSettlements ??= new();
+        _recentlyRecruitedFromSettlements.RemoveAll(l => l is null);
     }
 
     private void OnTroopRecruited(Hero recruiter, Settlement settlement, Hero source, CharacterObject troop, int amount)
     {
-        if (!IsPartyOrderRelevant(recruiter, out var settings, out _)
+        if (!IsPartyOrderRelevant(recruiter, out _, out _)
             || settlement is null)
         {
             return;
@@ -62,15 +65,16 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
             return;
         }
 
-        var partyComposition = Recruitment.GetPartyComposition(party.Party, settings);
-
-        _recentlyRecruitedFromSettlements.Add(new(settlement, CampaignTime.Now, recruiter.PartyBelongedTo));
+        if (!HasPartyRecentlyRecruitedFromSettlement(party, settlement))
+        {
+            _recentlyRecruitedFromSettlements.Add(new(settlement, CampaignTime.Now, party));
+        }
     }
 
     private void OnDailyTick()
     {
-        _recentlyRecruitedFromSettlements.RemoveAll(l => l.Visited.ElapsedDaysUntilNow > RecruitmentSettlementCooldownDays);
-
+        _recentlyRecruitedFromSettlements.RemoveAll(
+            l => l is null || l.Visited.ElapsedDaysUntilNow > RecruitmentSettlementCooldownDays);
     }
 
     private void OnAiHourlyTick(MobileParty party, PartyThinkParams thinkParams)
@@ -80,11 +84,22 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
             return;
         }
 
+        if (party.Party is null)
+        {
+            return;
+        }
+
+        if (!settings.AllowRecruitment)
+        {
+            StopOrder(settings);
+            return;
+        }
+
         int freeSlots = party.Party.PartySizeLimit - party.Party.NumberOfAllMembers;
         float partyRatio = party.PartySizeRatio;
         if (freeSlots <= 0 || partyRatio >= 1f)
         {
-            settings.ClearOrder();
+            StopOrder(settings);
             return;
         }
 
@@ -106,14 +121,14 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         if (targetSettlement is null)
         {
             Message.OrderStoppedNoValidTargets(party, order);
-            settings.ClearOrder();
+            StopOrder(settings);
             return;
         }
 
         if (!TryNavigateToSettlement(party, targetSettlement, AiBehavior.GoToSettlement, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            settings.ClearOrder();
+            StopOrder(settings);
             return;
         }
 
@@ -131,11 +146,17 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
             return true;
         }
 
-        var settlementRecentlyVisited = _recentlyRecruitedFromSettlements.Any(l => l.Settlement == currentSettlement && l.Party == party);
+        var settlementRecentlyVisited = HasPartyRecentlyRecruitedFromSettlement(party, currentSettlement);
         var volunteersAvailable = Recruitment.CollectEligibleVolunteers(party, currentSettlement, settings, partyComposition).Count > 0;
         var canVisitSettlement = IsSettlementSuitableForVisiting(party, currentSettlement);
 
         return settlementRecentlyVisited || !volunteersAvailable || !canVisitSettlement;
+    }
+
+    private bool HasPartyRecentlyRecruitedFromSettlement(MobileParty party, Settlement settlement)
+    {
+        return _recentlyRecruitedFromSettlements.Any(
+            l => l is not null && l.Settlement == settlement && l.Party == party);
     }
 
     private bool IsGoodTargetForRecruiting(
@@ -144,7 +165,7 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         PartyAiEntitySettings settings,
         PartyComposition partyComposition)
     {
-        if (!settlement.IsVillage && !settlement.IsTown)
+        if (settlement is null || (!settlement.IsVillage && !settlement.IsTown))
         {
             return false;
         }
@@ -155,12 +176,14 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         }
 
         if (!settings.RecruitFromEnemySettlements
+            && party.MapFaction is not null
+            && settlement.MapFaction is not null
             && FactionManager.IsAtWarAgainstFaction(party.MapFaction, settlement.MapFaction))
         {
             return false;
         }
 
-        if (_recentlyRecruitedFromSettlements.Any(l => l.Settlement == settlement && l.Party == party))
+        if (HasPartyRecentlyRecruitedFromSettlement(party, settlement))
         {
             return false;
         }
@@ -176,6 +199,11 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
     private static bool IsSettlementSuitableForVisiting(MobileParty mobileParty, Settlement settlement)
     {
+        if (settlement?.Party is null)
+        {
+            return false;
+        }
+
         if (settlement.Party.MapEvent != null)
         {
             return false;
@@ -194,7 +222,8 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
             }
         }
 
-        if (settlement.IsVillage && settlement.Village.VillageState != Village.VillageStates.Normal)
+        if (settlement.IsVillage
+            && (settlement.Village is null || settlement.Village.VillageState != Village.VillageStates.Normal))
         {
             return false;
         }
@@ -204,14 +233,6 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
     private void TrySetAutoRecruitmentOrder(PartyAiEntitySettings settings, MobileParty party)
     {
-        // Never overwrite an automatic defense assignment: replacing the
-        // automated DefendSettlement order would drop the assignment and
-        // discard the suspended player order it was protecting.
-        if (SubModule.AutoDefenseBehavior?.IsAutomaticallyDefending(party) == true)
-        {
-            return;
-        }
-
         if (ShouldAutoRecruit(settings, party)
             && CanUseRecruitOrderAutomatically(settings))
         {
@@ -230,9 +251,25 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
     private bool ShouldAutoRecruit(PartyAiEntitySettings settings, MobileParty party)
     {
-        return settings.AutoRecruitment
+        return settings.AllowRecruitment
+            && settings.AutoRecruitment
             && party.PartySizeRatio < settings.AutoRecruitmentPercentage
             && party.Army == null;
+    }
+
+    private void StopOrder(PartyAiEntitySettings settings)
+    {
+        settings.ClearOrder();
+        string? partyId = settings.Hero?.PartyBelongedTo?.StringId;
+        if (string.IsNullOrEmpty(partyId))
+        {
+            return;
+        }
+
+        _recentlyRecruitedFromSettlements.RemoveAll(l => l is null || string.Equals(
+            l.Party?.StringId,
+            partyId,
+            StringComparison.InvariantCultureIgnoreCase));
     }
 
     public class PAISettlementVisitLog

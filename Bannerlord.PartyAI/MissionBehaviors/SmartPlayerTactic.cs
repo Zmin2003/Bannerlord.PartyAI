@@ -15,7 +15,16 @@ internal sealed class SmartPlayerTactic : TacticComponent
         Press
     }
 
+    private enum PowerBracket
+    {
+        Uninitialized,
+        Disadvantaged,
+        Balanced,
+        Advantaged
+    }
+
     private BattlePhase _phase = BattlePhase.Uninitialized;
+    private PowerBracket _powerBracket = PowerBracket.Uninitialized;
 
     internal SmartPlayerTactic(Team team)
         : base(team)
@@ -29,15 +38,20 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     protected override bool CheckAndSetAvailableFormationsChanged()
     {
+        if (Team is null)
+        {
+            return false;
+        }
+
         int controlledCount = Team.GetAIControlledFormationCount();
         bool changed = controlledCount != _AIControlledFormationCount;
         _AIControlledFormationCount = controlledCount;
 
-        changed |= !IsValid(_mainInfantry, static formation => formation.QuerySystem.IsInfantryFormation);
-        changed |= !IsValid(_archers, static formation => formation.QuerySystem.IsRangedFormation);
-        changed |= !IsValid(_leftCavalry, static formation => formation.QuerySystem.IsCavalryFormation);
-        changed |= !IsValid(_rightCavalry, static formation => formation.QuerySystem.IsCavalryFormation);
-        changed |= !IsValid(_rangedCavalry, static formation => formation.QuerySystem.IsRangedCavalryFormation);
+        changed |= !IsValid(_mainInfantry, static formation => formation.QuerySystem?.IsInfantryFormation == true);
+        changed |= !IsValid(_archers, static formation => formation.QuerySystem?.IsRangedFormation == true);
+        changed |= !IsValid(_leftCavalry, static formation => formation.QuerySystem?.IsCavalryFormation == true);
+        changed |= !IsValid(_rightCavalry, static formation => formation.QuerySystem?.IsCavalryFormation == true);
+        changed |= !IsValid(_rangedCavalry, static formation => formation.QuerySystem?.IsRangedCavalryFormation == true);
 
         if (changed)
         {
@@ -49,7 +63,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     public override void TickOccasionally()
     {
-        if (!AreFormationsCreated)
+        if (!AreFormationsCreated || Team?.QuerySystem is null)
         {
             base.TickOccasionally();
             return;
@@ -62,9 +76,14 @@ internal sealed class SmartPlayerTactic : TacticComponent
         }
 
         BattlePhase nextPhase = DeterminePhase();
-        if (formationsChanged || nextPhase != _phase || IsTacticReapplyNeeded)
+        PowerBracket nextBracket = DeterminePowerBracket();
+        if (formationsChanged
+            || nextPhase != _phase
+            || nextBracket != _powerBracket
+            || IsTacticReapplyNeeded)
         {
             _phase = nextPhase;
+            _powerBracket = nextBracket;
             ApplyPhase();
             IsTacticReapplyNeeded = false;
         }
@@ -74,6 +93,11 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     protected override float GetTacticWeight()
     {
+        if (Team?.QuerySystem is null)
+        {
+            return 0f;
+        }
+
         float powerRatio = MBMath.ClampFloat(Team.QuerySystem.RemainingPowerRatio, 0.5f, 2f);
         int activeClasses = 0;
         activeClasses += Team.QuerySystem.InfantryRatio > 0.08f ? 1 : 0;
@@ -86,22 +110,40 @@ internal sealed class SmartPlayerTactic : TacticComponent
         return combinedArmsFactor * defensivePenalty * MathF.Sqrt(powerRatio);
     }
 
-    private BattlePhase DeterminePhase()
+    private PowerBracket DeterminePowerBracket()
     {
-        Formation? reference = _mainInfantry ?? _archers ?? _leftCavalry ?? _rightCavalry ?? _rangedCavalry;
-        FormationQuerySystem? enemy = reference?.CachedClosestEnemyFormation;
-        if (reference == null || enemy == null)
+        float powerRatio = Team?.QuerySystem?.RemainingPowerRatio ?? 1f;
+        if (powerRatio < 0.85f)
         {
-            return Team.TeamAI.IsDefenseApplicable ? BattlePhase.Hold : BattlePhase.Approach;
+            return PowerBracket.Disadvantaged;
         }
 
-        float distance = MathF.Sqrt(reference.CachedClosestEnemyFormationDistanceSquared);
-        float enemySpeed = MathF.Max(enemy.MovementSpeedMaximum, 1f);
-        float timeToContact = distance / enemySpeed;
+        if (powerRatio >= 1.20f)
+        {
+            return PowerBracket.Advantaged;
+        }
+
+        return PowerBracket.Balanced;
+    }
+
+    private BattlePhase DeterminePhase()
+    {
+        bool isDefenseApplicable = Team?.TeamAI?.IsDefenseApplicable == true;
+        if (Team?.QuerySystem is null)
+        {
+            return isDefenseApplicable ? BattlePhase.Hold : BattlePhase.Approach;
+        }
+
+        Formation? reference = _mainInfantry ?? _archers ?? _leftCavalry ?? _rightCavalry ?? _rangedCavalry;
+        if (reference is null || !TryGetNearestThreatContactTime(reference, out float timeToContact))
+        {
+            return isDefenseApplicable ? BattlePhase.Hold : BattlePhase.Approach;
+        }
+
         float joinThreshold = _phase >= BattlePhase.Engage ? 12f : 8f;
 
         float powerRatio = Team.QuerySystem.RemainingPowerRatio;
-        bool shouldDefend = Team.TeamAI.IsDefenseApplicable
+        bool shouldDefend = isDefenseApplicable
             || powerRatio < 0.92f
             || (Team.QuerySystem.AllyRangedRatio
                 > Team.QuerySystem.EnemyRangedRatio + 0.15f);
@@ -120,8 +162,82 @@ internal sealed class SmartPlayerTactic : TacticComponent
             : BattlePhase.Engage;
     }
 
+    private bool TryGetNearestThreatContactTime(Formation reference, out float timeToContact)
+    {
+        timeToContact = float.PositiveInfinity;
+        if (reference is null || Team?.QuerySystem is null)
+        {
+            return false;
+        }
+
+        float minSignificantUnits = MathF.Max(5f, Team.QuerySystem.EnemyUnitCount * 0.15f);
+        Vec2 referencePos = reference.CurrentPosition;
+        bool foundSignificant = false;
+
+        if (Team.Mission?.Teams is not null)
+        {
+            foreach (Team team in Team.Mission.Teams)
+            {
+                if (team is null || !team.IsEnemyOf(Team) || team.FormationsIncludingEmpty is null)
+                {
+                    continue;
+                }
+
+                foreach (Formation enemyFormation in team.FormationsIncludingEmpty)
+                {
+                    if (enemyFormation is null
+                        || enemyFormation.CountOfUnits < minSignificantUnits
+                        || enemyFormation.QuerySystem is null)
+                    {
+                        continue;
+                    }
+
+                    float distSq = referencePos.DistanceSquared(enemyFormation.CurrentPosition);
+                    if (float.IsNaN(distSq) || float.IsInfinity(distSq) || distSq < 0f)
+                    {
+                        continue;
+                    }
+
+                    float distance = MathF.Sqrt(distSq);
+                    float enemySpeed = MathF.Max(enemyFormation.QuerySystem.MovementSpeedMaximum, 1f);
+                    float contact = distance / enemySpeed;
+                    if (contact < timeToContact)
+                    {
+                        timeToContact = contact;
+                        foundSignificant = true;
+                    }
+                }
+            }
+        }
+
+        if (foundSignificant && !float.IsNaN(timeToContact) && !float.IsInfinity(timeToContact))
+        {
+            return true;
+        }
+
+        FormationQuerySystem? fallbackEnemy = reference.CachedClosestEnemyFormation;
+        float fallbackDistSq = reference.CachedClosestEnemyFormationDistanceSquared;
+        if (fallbackEnemy is null
+            || float.IsNaN(fallbackDistSq)
+            || float.IsInfinity(fallbackDistSq)
+            || fallbackDistSq < 0f)
+        {
+            return false;
+        }
+
+        float fallbackDistance = MathF.Sqrt(fallbackDistSq);
+        float fallbackSpeed = MathF.Max(fallbackEnemy.MovementSpeedMaximum, 1f);
+        timeToContact = fallbackDistance / fallbackSpeed;
+        return !float.IsNaN(timeToContact) && !float.IsInfinity(timeToContact);
+    }
+
     private void ApplyPhase()
     {
+        if (Team?.QuerySystem is null)
+        {
+            return;
+        }
+
         ApplyInfantryPhase();
         ApplyRangedPhase();
         ApplyCavalryPhase(_leftCavalry, FormationAI.BehaviorSide.Left);
@@ -131,7 +247,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     private void ApplyInfantryPhase()
     {
-        if (!Prepare(_mainInfantry))
+        if (!Prepare(_mainInfantry) || Team?.QuerySystem is null)
         {
             return;
         }
@@ -140,7 +256,10 @@ internal sealed class SmartPlayerTactic : TacticComponent
         {
             case BattlePhase.Hold:
                 SetInfantryArrangement(defensive: true);
-                _mainInfantry.AI.SetBehaviorWeight<BehaviorHoldHighGround>(1.8f).RangedAllyFormation = _archers;
+                if (_mainInfantry.AI.SetBehaviorWeight<BehaviorHoldHighGround>(1.8f) is { } holdHighGround)
+                {
+                    holdHighGround.RangedAllyFormation = _archers;
+                }
                 _mainInfantry.AI.SetBehaviorWeight<BehaviorTacticalCharge>(0.15f);
                 break;
             case BattlePhase.Approach:
@@ -198,7 +317,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     private void ApplyCavalryPhase(Formation? cavalry, FormationAI.BehaviorSide side)
     {
-        if (!Prepare(cavalry))
+        if (!Prepare(cavalry) || Team?.QuerySystem is null)
         {
             return;
         }
@@ -209,7 +328,10 @@ internal sealed class SmartPlayerTactic : TacticComponent
         if (_phase is BattlePhase.Hold or BattlePhase.Approach
             || Team.QuerySystem.RemainingPowerRatio < 0.85f)
         {
-            cavalry.AI.SetBehaviorWeight<BehaviorProtectFlank>(1.8f).FlankSide = side;
+            if (cavalry.AI.SetBehaviorWeight<BehaviorProtectFlank>(1.8f) is { } protectFlank)
+            {
+                protectFlank.FlankSide = side;
+            }
             cavalry.AI.SetBehaviorWeight<BehaviorCavalryScreen>(1.4f);
             cavalry.AI.SetBehaviorWeight<BehaviorFlank>(0.6f);
             return;
@@ -217,12 +339,15 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
         cavalry.AI.SetBehaviorWeight<BehaviorFlank>(_phase == BattlePhase.Press ? 1.4f : 1.8f);
         cavalry.AI.SetBehaviorWeight<BehaviorTacticalCharge>(_phase == BattlePhase.Press ? 2.2f : 1.6f);
-        cavalry.AI.SetBehaviorWeight<BehaviorProtectFlank>(0.4f).FlankSide = side;
+        if (cavalry.AI.SetBehaviorWeight<BehaviorProtectFlank>(0.4f) is { } lightFlank)
+        {
+            lightFlank.FlankSide = side;
+        }
     }
 
     private void ApplyHorseArcherPhase()
     {
-        if (!Prepare(_rangedCavalry))
+        if (!Prepare(_rangedCavalry) || Team?.QuerySystem is null)
         {
             return;
         }
@@ -238,7 +363,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     private void SetInfantryArrangement(bool defensive)
     {
-        if (_mainInfantry is null)
+        if (_mainInfantry?.QuerySystem is null)
         {
             return;
         }
@@ -253,7 +378,10 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     private static bool Prepare([NotNullWhen(true)] Formation? formation)
     {
-        if (formation == null || formation.CountOfUnits == 0 || !formation.IsAIControlled)
+        if (formation == null
+            || formation.AI is null
+            || formation.CountOfUnits == 0
+            || !formation.IsAIControlled)
         {
             return false;
         }
@@ -266,6 +394,6 @@ internal sealed class SmartPlayerTactic : TacticComponent
     private static bool IsValid(Formation? formation, System.Func<Formation, bool> predicate)
     {
         return formation == null
-            || (formation.CountOfUnits > 0 && predicate(formation));
+            || (formation.CountOfUnits > 0 && formation.QuerySystem is not null && predicate(formation));
     }
 }

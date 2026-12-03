@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI;
@@ -23,8 +23,6 @@ public static class OrderVerbalizer
                 .SetTextVariable("TARGET_SETTLEMENT", TargetName(order)),
             PartyAiOrderType.EscortParty => new TextObject("{=OpzzCPiP}Following {TARGET_PARTY}")
                 .SetTextVariable("TARGET_PARTY", TargetName(order)),
-            PartyAiOrderType.AttackParty => new TextObject("{=exnL6SS7}Attacking {TARGET_SETTLEMENT}")
-                .SetTextVariable("TARGET_SETTLEMENT", TargetName(order)),
             PartyAiOrderType.PatrolClanLands => new TextObject("{=PAI0oBFsSJO}Patrolling Clan Territory"),
             PartyAiOrderType.RecruitFromTemplate => new TextObject("{=PAIImuFNGIe}Recruiting Troops"),
             PartyAiOrderType.VisitSettlement => new TextObject("{=PAIzp4R8TTM}Visiting {SETTLEMENT}")
@@ -48,8 +46,6 @@ public static class OrderVerbalizer
                 .SetTextVariable("TARGET_SETTLEMENT", TargetName(order)),
             PartyAiOrderType.EscortParty => new TextObject("{=PAINt8jD9tc}Follow {TARGET_PARTY}")
                 .SetTextVariable("TARGET_PARTY", TargetName(order)),
-            PartyAiOrderType.AttackParty => new TextObject("{=PAIDycETWvm}Attack {TARGET_SETTLEMENT}")
-                .SetTextVariable("TARGET_SETTLEMENT", TargetName(order)),
             PartyAiOrderType.PatrolClanLands => new TextObject("{=PAIgvZTEG1V}Patrol Clan Territory"),
             PartyAiOrderType.RecruitFromTemplate => new TextObject("{=PAIhBXucHBM}Recruit Troops"),
             PartyAiOrderType.VisitSettlement => new TextObject("{=PAIRyxa5pnP}Visit {SETTLEMENT}")

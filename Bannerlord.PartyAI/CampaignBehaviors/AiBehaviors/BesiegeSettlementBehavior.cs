@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -19,6 +19,11 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
 
     private void OnSettlementOwnerChanged(Settlement settlement, bool openToClaim, Hero newOwner, Hero oldOwner, Hero capturerHero, ChangeOwnerOfSettlementAction.ChangeOwnerOfSettlementDetail detail)
     {
+        if (settlement is null || SubModule.PartySettingsManager is null)
+        {
+            return;
+        }
+
         foreach (PartyAiEntitySettings settings in SubModule.PartySettingsManager.HeroesWithOrders)
         {
             var order = settings.Order;
@@ -33,7 +38,9 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
                 continue;
             }
 
-            if (!FactionManager.IsAtWarAgainstFaction(hero.MapFaction, settlement.MapFaction))
+            if (hero.MapFaction is null
+                || settlement.MapFaction is null
+                || !FactionManager.IsAtWarAgainstFaction(hero.MapFaction, settlement.MapFaction))
             {
                 if (hero.PartyBelongedTo is MobileParty party)
                 {
@@ -60,7 +67,9 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
             return;
         }
 
-        if (!FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
+        if (party.MapFaction is null
+            || target.MapFaction is null
+            || !FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction))
         {
             Message.OrderStoppedTargetFriendly(party, order);
             settings.ClearOrder();
@@ -71,6 +80,7 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
         {
             Message.OrderStoppedTargetUnreachable(party, order);
             settings.ClearOrder();
+            return;
         }
 
         party.Ai?.SetInitiative(0f, 1f, 2f);

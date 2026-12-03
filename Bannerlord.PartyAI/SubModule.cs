@@ -1,6 +1,5 @@
-﻿using Bannerlord.PartyAI.CampaignBehaviors;
+using Bannerlord.PartyAI.CampaignBehaviors;
 using Bannerlord.PartyAI.CampaignBehaviors.AiBehaviors;
-using Bannerlord.PartyAI.CampaignBehaviors.AiBehaviors.ControlAssumption;
 using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.MissionBehaviors;
@@ -25,10 +24,7 @@ public class SubModule : MBSubModuleBase
     private Harmony _harmony = new(Namespace);
 
     internal static PartyAIClanPartySettingsManager PartySettingsManager = null!;
-    internal static TownManagementBehavior TownManagementBehavior = null!;
-    internal static AutoDefenseBehavior AutoDefenseBehavior = null!;
     internal static PAInformationManager InformationManager = null!;
-    internal static ControlAssumptionBehavior ControlAssumptionBehavior = null!;
 
     protected override void OnSubModuleLoad()
     {
@@ -63,7 +59,7 @@ public class SubModule : MBSubModuleBase
         RegisterBehaviors(campaignGameStarter);
         AddGameModels(campaignGameStarter);
 
-        InformationManager = new();
+        InformationManager ??= new();
     }
 
     public override void OnMissionBehaviorInitialize(Mission mission)
@@ -82,9 +78,6 @@ public class SubModule : MBSubModuleBase
 
     private static void RegisterBehaviors(CampaignGameStarter campaignGameStarter)
     {
-        ControlAssumptionBehavior = new ControlAssumptionBehavior();
-        campaignGameStarter.AddBehavior(ControlAssumptionBehavior);
-
         PartySettingsManager = new PartyAIClanPartySettingsManager();
         campaignGameStarter.AddBehavior(PartySettingsManager);
 
@@ -92,17 +85,10 @@ public class SubModule : MBSubModuleBase
         campaignGameStarter.AddBehavior(troopRecruiter);
         campaignGameStarter.AddBehavior(new SettlementAutomationBehavior(troopRecruiter));
 
-        TownManagementBehavior = new TownManagementBehavior();
-        campaignGameStarter.AddBehavior(TownManagementBehavior);
-
-        AutoDefenseBehavior = new AutoDefenseBehavior();
-        campaignGameStarter.AddBehavior(AutoDefenseBehavior);
-
         campaignGameStarter.AddBehavior(new FallbackOrderBehavior());
         campaignGameStarter.AddBehavior(new PartyAutoCreationBehavior());
         campaignGameStarter.AddBehavior(new RecruitmentBehavior());
         campaignGameStarter.AddBehavior(new EscortBehavior());
-        campaignGameStarter.AddBehavior(new AttackPartyBehavior());
         var visitSettlementBehavior = new VisitSettlementBehavior();
         campaignGameStarter.AddBehavior(visitSettlementBehavior);
         var stayInSettlementBehavior = new StayInSettlementBehavior(visitSettlementBehavior);
@@ -126,20 +112,25 @@ public class SubModule : MBSubModuleBase
             return;
         }
 
-        ValidateGameModel(Campaign.Current.Models.PartyTroopUpgradeModel);
-        ValidateGameModel(Campaign.Current.Models.ArmyManagementCalculationModel);
-        ValidateGameModel(Campaign.Current.Models.PrisonerRecruitmentCalculationModel);
-        ValidateGameModel(Campaign.Current.Models.SettlementGarrisonModel);
-        ValidateGameModel(Campaign.Current.Models.PartyFoodBuyingModel);
+        var models = Campaign.Current?.Models;
+        if (models is not null)
+        {
+            ValidateGameModel(models.PartyTroopUpgradeModel);
+            ValidateGameModel(models.PrisonerRecruitmentCalculationModel);
+            ValidateGameModel(models.PartyFoodBuyingModel);
+            ValidateGameModel(models.BattleRewardModel);
+        }
 
-        string keycombo = PartySettingsManager.ControlPanelModiferKey.ToString() + "+" + PartySettingsManager.ControlPanelKey.ToString();
-        TaleWorlds.Library.InformationManager.DisplayMessage(new InformationMessage(new TextObject("{=PAIEUwVpMPm}Thank you for using Party AI Controls! To access the configuration panel, press {KEYBIND}!").SetTextVariable("KEYBIND", keycombo).ToString(), Colors.Green));
+        string keycombo = $"{PartySettingsManager.ControlPanelModiferKey}+{PartySettingsManager.ControlPanelKey}";
+        TaleWorlds.Library.InformationManager.DisplayMessage(
+            new InformationMessage(
+                new TextObject("{=PAIEUwVpMPm}Thank you for using Party AI Controls! To access the configuration panel, press {KEYBIND}!")
+                    .SetTextVariable("KEYBIND", keycombo).ToString(),
+                Colors.Green));
     }
 
     protected override void OnApplicationTick(float dt)
     {
-        TemplateImportService.Tick();
-
         var activeState = Game.Current?.GameStateManager?.ActiveState;
 
         if (activeState == null
@@ -156,12 +147,6 @@ public class SubModule : MBSubModuleBase
             ControlPanel.Open();
             return;
         }
-
-        if (ControlAssumptionBehavior.IsKeyCombinationDown())
-        {
-            ControlAssumptionBehavior.OpenPopup();
-            return;
-        }
     }
 
     private static void ApplyPatches(Harmony harmony)
@@ -173,31 +158,22 @@ public class SubModule : MBSubModuleBase
         CaravansCampaignBehaviorPatches.Apply(harmony);
         DisbandArmyActionPatches.Apply(harmony);
         FixModdedGameStateScreenCrashOnShow.Apply(harmony);
-        GauntletClanScreenPatches.Apply(harmony);
         InventoryLogicPatches.Apply(harmony);
         LeaveTroopsToSettlementActionPatch.Apply(harmony);
         MobilePartyAiPatches.Apply(harmony);
-        MobilePartyPatches.Apply(harmony);
         PartiesBuyHorseCampaignBehaviorPatch.Apply(harmony);
         PartyVMPatches.Apply(harmony);
         RecruitmentCampaignBehaviorPatches.Apply(harmony);
         TakePrisonerActionPatches.Apply(harmony);
-
-#if !LOWER_THAN_1_5
         GarrisonTroopsCampaignBehaviorPatches.Apply(harmony);
-#endif
-
     }
 
     private static void AddGameModels(CampaignGameStarter starter)
     {
         AddModel<PartyTroopUpgradeModel, PAITroopUpgradeModel>(starter);
-        AddModel<ArmyManagementCalculationModel, PAIArmyManagementCalculationModel>(starter);
         AddModel<PrisonerRecruitmentCalculationModel, PAIPrisonerRecruitmentCalculationModel>(starter);
-#if LOWER_THAN_1_5
-        AddModel<SettlementGarrisonModel, PAISettlementGarrisonModel>(starter);
-#endif
         AddModel<PartyFoodBuyingModel, PAIPartyFoodBuyingModel>(starter);
+        AddModel<BattleRewardModel, PartyAiBattleRewardModel>(starter);
     }
 
     private static void AddModel<TModel, TDecorator>(CampaignGameStarter starter)

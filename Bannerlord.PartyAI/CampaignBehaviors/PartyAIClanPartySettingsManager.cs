@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Models;
 using System;
@@ -40,9 +40,6 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
     private int _battleAutomationVersion = 1;
     internal InputKey ControlPanelModiferKey = InputKey.LeftControl;
     internal InputKey ControlPanelKey = InputKey.P;
-    internal InputKey CommandedPartiesModiferKey = InputKey.LeftAlt;
-    internal InputKey CommandedPartiesKey = InputKey.X;
-    internal InputKey CommandPartiesKey = InputKey.LeftAlt;
     internal InputKey BattleCommanderModifierKey = InputKey.LeftControl;
     internal InputKey BattleCommanderKey = InputKey.M;
 
@@ -54,7 +51,12 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
     private void OnSessionLaunched(CampaignGameStarter campaignGameStarter)
     {
-        _playerPartySettings ??= new PartyAiEntitySettings(_defaultClanPartySettings, Hero.MainHero);
+        Recruitment.ClearCaches();
+
+        if (Hero.MainHero is not null)
+        {
+            _playerPartySettings ??= new PartyAiEntitySettings(_defaultClanPartySettings, Hero.MainHero);
+        }
 
         if (_settlementAutomationVersion < 1)
         {
@@ -79,12 +81,14 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
         foreach (PartyAiEntitySettings settings in AllSettings())
         {
+            settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
             settings.FilteredSettlements ??= new();
             settings.OrderQueue ??= new();
             if (settings.PatrolRadius == 0f)
             {
                 settings.PatrolRadius = 1f;
             }
+            settings.ScrubLegacyOrders();
         }
 
         // The five default settings are not part of AllSettings(), so
@@ -96,6 +100,7 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
             settings.FilteredSettlements ??= new();
             settings.OrderQueue ??= new();
+            settings.ScrubLegacyOrders();
         }
 
         BuiltinTemplateCatalog.EnsureBuiltInTemplates(this);
@@ -109,11 +114,11 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             item.ResetBudgets();
         }
 
-        // cleanup dead heroes (a null value can come from a corrupt
+        // cleanup dead or disabled heroes (a null value can come from a corrupt
         // save; SyncData drops those entries, this guards the gap)
         foreach (KeyValuePair<Hero, PartyAiEntitySettings> item in _partySettings.AsEnumerable().Reverse())
         {
-            if (item.Value is null || item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
+            if (item.Value?.Hero is not { } hero || hero.IsDead || hero.IsDisabled)
             {
                 _partySettings.Remove(item.Key);
             }
@@ -121,7 +126,7 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
         foreach (KeyValuePair<Hero, PartyAiEntitySettings> item in _caravanSettings.AsEnumerable().Reverse())
         {
-            if (item.Value is null || item.Value.Hero?.IsDead ?? true || item.Value.Hero.IsDisabled)
+            if (item.Value?.Hero is not { } hero || hero.IsDead || hero.IsDisabled)
             {
                 _caravanSettings.Remove(item.Key);
             }
@@ -198,11 +203,11 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         if (!_garrisonSettings.ContainsKey(settlement))
         {
             PartyAiEntitySettings settings;
-            if (settlement.OwnerClan == Clan.PlayerClan)
+            if (Clan.PlayerClan is not null && settlement.OwnerClan == Clan.PlayerClan)
             {
                 settings = new PartyAiEntitySettings(_defaultClanGarrisonSettings, settlement: settlement);
             }
-            else if (settlement.MapFaction == Hero.MainHero.MapFaction)
+            else if (Hero.MainHero is not null && settlement.MapFaction == Hero.MainHero.MapFaction)
             {
                 settings = new PartyAiEntitySettings(_defaultKingdomGarrisonSettings, settlement: settlement);
             }
@@ -265,7 +270,9 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
     internal bool IsHeroManageable([NotNullWhen(true)]Hero? hero)
     {
-        if (hero == null
+        if (hero is null
+            || Hero.MainHero is null
+            || Clan.PlayerClan is null
             || Hero.MainHero.Equals(hero))
         {
             return false;
@@ -288,13 +295,13 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         }
 
         if (Clan.PlayerClan.Kingdom == null
-            || hero?.Clan?.Kingdom == null
+            || hero.Clan?.Kingdom == null
             || !hero.Clan.Kingdom.Equals(Clan.PlayerClan.Kingdom))
         {
             return false;
         }
 
-        if (!Clan.PlayerClan.Kingdom.Leader.Equals(Hero.MainHero))
+        if (Clan.PlayerClan.Kingdom.Leader?.Equals(Hero.MainHero) != true)
         {
             return false;
         }
@@ -302,13 +309,13 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         return true;
     }
 
-    internal bool AllowCaravanConversion(Hero? hero) => SubModule.PartySettingsManager.IsCaravanManageable(hero) && SubModule.PartySettingsManager.AllowTroopConversionForCaravans;
+    internal bool AllowCaravanConversion(Hero? hero) => IsCaravanManageable(hero) && AllowTroopConversionForCaravans;
 
     internal bool IsCaravanManageable(Hero? hero)
     {
         if (!ManageCaravans) { return false; }
 
-        if (hero == null || Hero.MainHero.Equals(hero)) { return false; }
+        if (hero is null || Hero.MainHero is null || Clan.PlayerClan is null || Hero.MainHero.Equals(hero)) { return false; }
 
         if (!Clan.PlayerClan.Heroes.Contains(hero)) { return false; }
 
@@ -317,7 +324,7 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
     internal bool IsGarrisonManageable(Settlement? settlement)
     {
-        if (settlement is null || !settlement.IsFortification)
+        if (settlement is null || !settlement.IsFortification || Clan.PlayerClan is null)
         {
             return false;
         }
@@ -328,6 +335,7 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         }
 
         if (ManageKingdomGarrisons
+            && Hero.MainHero is not null
             && settlement.MapFaction == Hero.MainHero.MapFaction
             && Clan.PlayerClan.Kingdom?.RulingClan == Clan.PlayerClan
             && settlement.OwnerClan != Clan.PlayerClan)
@@ -355,9 +363,8 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         _caravanSettings ??= new Dictionary<Hero, PartyAiEntitySettings>();
         _partyTemplates ??= new List<PAICustomTemplate>();
 
-        // Drop entries whose value failed to deserialize (old/corrupt
-        // saves); every later loop dereferences the values, same as
-        // TownManagementBehavior.SyncData does for its dictionaries.
+        // Drop entries whose value failed to deserialize (old/corrupt saves)
+        // because later loops dereference dictionary values directly.
         foreach (Hero key in _partySettings.Where(s => s.Value is null).Select(s => s.Key).ToList())
         {
             _partySettings.Remove(key);
@@ -471,21 +478,6 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             ControlPanelKey = InputKey.P;
         }
 
-        if (!dataStore.SyncData("CommandedPartiesModiferKey", ref CommandedPartiesModiferKey) && dataStore.IsLoading)
-        {
-            CommandedPartiesModiferKey = InputKey.LeftAlt;
-        }
-
-        if (!dataStore.SyncData("CommandedPartiesKey", ref CommandedPartiesKey) && dataStore.IsLoading)
-        {
-            CommandedPartiesKey = InputKey.X;
-        }
-
-        if (!dataStore.SyncData("CommandPartiesKey", ref CommandPartiesKey) && dataStore.IsLoading)
-        {
-            CommandPartiesKey = InputKey.LeftAlt;
-        }
-
         if (!dataStore.SyncData("BattleCommanderModifierKey", ref BattleCommanderModifierKey) && dataStore.IsLoading)
         {
             BattleCommanderModifierKey = InputKey.LeftControl;
@@ -514,12 +506,16 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
         _defaultKingdomPartySettings ??= new();
         _defaultKingdomGarrisonSettings ??= new();
 
-        _playerPartySettings ??= new PartyAiEntitySettings(_defaultClanPartySettings, Hero.MainHero);
+        if (_playerPartySettings is null && Hero.MainHero is not null)
+        {
+            _playerPartySettings = new PartyAiEntitySettings(_defaultClanPartySettings, Hero.MainHero);
+        }
 
         foreach (PartyAiEntitySettings settings in AllSettings())
         {
             settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
-            settings.Composition.ApplyTemplate(settings.PartyTemplate, out _);
+            settings.OrderQueue ??= new();
+            settings.FilteredSettlements ??= new();
         }
 
         // AllSettings() does not include the five default settings.

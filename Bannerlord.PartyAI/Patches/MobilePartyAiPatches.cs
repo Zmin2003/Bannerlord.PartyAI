@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using HarmonyLib.PatchBuilder;
 using System.Collections.Generic;
 using TaleWorlds.CampaignSystem;
@@ -32,10 +32,19 @@ internal class MobilePartyAiPatches
         MobileParty ____mobileParty)
     {
         // Feature disabled in settings
-        if (!SubModule.PartySettingsManager.AggressivePatrols)
+        if (SubModule.PartySettingsManager is null || !SubModule.PartySettingsManager.AggressivePatrols)
             return;
 
-        if (____mobileParty?.LeaderHero == null || ____mobileParty.MapFaction == null)
+        if (____mobileParty?.LeaderHero == null
+            || ____mobileParty.Party == null
+            || ____mobileParty.MapFaction == null)
+            return;
+
+        // Skip parties that are starving, resting in a settlement, or already in a siege/battle
+        if (____mobileParty.GetNumDaysForFoodToLast() <= 3
+            || ____mobileParty.CurrentSettlement != null
+            || ____mobileParty.SiegeEvent != null
+            || ____mobileParty.MapEvent != null)
             return;
 
         // Only kingdom lords and the player clan's parties
@@ -74,7 +83,10 @@ internal class MobilePartyAiPatches
                 if (!target.IsActive || target.IsMainParty || target.IsDisbanding || target.Party is null)
                     continue;
 
-                if (target.CurrentSettlement != null)
+                if (target.CurrentSettlement != null
+                    || target.MapEvent != null
+                    || target.SiegeEvent != null
+                    || target.IsCurrentlyAtSea != ____mobileParty.IsCurrentlyAtSea)
                     continue;
 
                 IFaction targetFaction = target.MapFaction;

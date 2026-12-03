@@ -11,10 +11,17 @@ namespace Bannerlord.PartyAI.Domain;
 
 internal static class BuiltinTemplateCatalog
 {
-    private const string StrongestTemplateId = "builtin:v1.5.2:strongest";
+    internal const string StrongestTemplateId = "builtin:v1.5.7:strongest";
+
+    internal static string CultureTemplateId(string cultureId) => $"builtin:v1.5.7:culture:{cultureId}";
 
     internal static void EnsureBuiltInTemplates(PartyAIClanPartySettingsManager manager)
     {
+        if (manager is null)
+        {
+            return;
+        }
+
         List<CharacterObject> candidates = Recruitment.GetAllTopTierTroops()
             .GetTroopRoster()
             .Select(element => element.Character)
@@ -25,7 +32,7 @@ internal static class BuiltinTemplateCatalog
         AddTemplate(
             manager,
             StrongestTemplateId,
-            new TextObject("{=PAI_BUILTIN_STRONGEST}Built-in: Strongest v1.5.2").ToString(),
+            new TextObject("{=PAI_BUILTIN_STRONGEST}Built-in: Strongest v1.5.7").ToString(),
             SelectBestByFormation(candidates),
             new PartyComposition(0.25f, 0.25f, 0.25f, 0.25f));
 
@@ -34,7 +41,7 @@ internal static class BuiltinTemplateCatalog
             .GroupBy(character => character.Culture)
             .OrderBy(group => group.Key.StringId))
         {
-            string sourceId = $"builtin:v1.5.2:culture:{cultureGroup.Key.StringId}";
+            string sourceId = CultureTemplateId(cultureGroup.Key.StringId);
             TextObject name = new("{=PAI_BUILTIN_CULTURE}Built-in: {CULTURE} optimal");
             name.SetTextVariable("CULTURE", cultureGroup.Key.Name);
 
@@ -55,6 +62,7 @@ internal static class BuiltinTemplateCatalog
             && character.Culture.IsMainCulture
             && !character.Culture.IsBandit
             && character.Occupation == Occupation.Soldier
+            && character.UpgradeTargets is not null
             && character.UpgradeTargets.Length == 0;
     }
 
@@ -96,6 +104,7 @@ internal static class BuiltinTemplateCatalog
             "aserai" => new PartyComposition(0.30f, 0.30f, 0.20f, 0.20f),
             "khuzait" => new PartyComposition(0.20f, 0.10f, 0.25f, 0.45f),
             "battania" => new PartyComposition(0.25f, 0.55f, 0.20f, 0f),
+            "nord" => new PartyComposition(0.55f, 0.30f, 0.15f, 0f),
             _ => new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f)
         };
     }
@@ -107,8 +116,12 @@ internal static class BuiltinTemplateCatalog
         IReadOnlyCollection<CharacterObject> targets,
         PartyComposition composition)
     {
-        if (targets.Count == 0
-            || manager.AllTemplates.Any(template => template.SourceId == sourceId))
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        if (manager.AllTemplates.Any(template => template.SourceId == sourceId))
         {
             return;
         }
@@ -119,6 +132,33 @@ internal static class BuiltinTemplateCatalog
             roster.AddToCounts(target, 1);
         }
 
-        _ = new PAICustomTemplate(name, roster, composition, sourceId);
+        string? logicalSuffix = GetBuiltInSuffix(sourceId);
+        PAICustomTemplate? legacyTemplate = logicalSuffix is null
+            ? null
+            : manager.AllTemplates.FirstOrDefault(template =>
+                template.IsBuiltIn
+                && string.Equals(GetBuiltInSuffix(template.SourceId), logicalSuffix, System.StringComparison.Ordinal));
+
+        if (legacyTemplate is not null)
+        {
+            legacyTemplate.UpdateBuiltIn(name, roster, composition, sourceId);
+            return;
+        }
+
+        PAICustomTemplate template = new(name, roster, composition, sourceId);
+        manager.AddPartyTemplate(template);
+    }
+
+    private static string? GetBuiltInSuffix(string? sourceId)
+    {
+        if (string.IsNullOrEmpty(sourceId) || !sourceId!.StartsWith("builtin:", System.StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        int secondColon = sourceId.IndexOf(':', "builtin:".Length);
+        return secondColon >= 0 && secondColon + 1 < sourceId.Length
+            ? sourceId.Substring(secondColon + 1)
+            : null;
     }
 }

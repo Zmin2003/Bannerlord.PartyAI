@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -19,7 +19,9 @@ internal class NewPartySetupBehavior : CampaignBehaviorBase
     private void OnMobilePartyCreated(MobileParty mobileParty)
     {
         var hero = mobileParty?.LeaderHero;
-        if (hero is null || !SubModule.PartySettingsManager.IsHeroManageable(hero))
+        if (hero is null
+            || SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;
         }

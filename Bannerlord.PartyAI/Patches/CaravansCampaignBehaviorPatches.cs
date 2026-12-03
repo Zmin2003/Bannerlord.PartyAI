@@ -1,6 +1,7 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using HarmonyLib;
 using HarmonyLib.PatchBuilder;
+using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
 using TaleWorlds.CampaignSystem.Party;
@@ -19,22 +20,53 @@ internal class CaravansCampaignBehaviorPatches
 
     private static void GetTradeScoreForTownPostfix(ref float __result, MobileParty caravanParty, Town town, CampaignTime lastHomeVisitTimeOfCaravan, float caravanFullness, bool distanceCut)
     {
-        if (caravanParty?.LeaderHero is not Hero leader
+        if (SubModule.PartySettingsManager is null
+            || caravanParty?.LeaderHero is not Hero leader
             || town?.Settlement is not Settlement settlement
             || !SubModule.PartySettingsManager.IsCaravanManageable(leader))
         {
             return;
         }
 
+        // Strongly steer managed player caravans away from besieged or hostile towns.
+        if (IsUnsafeForCaravan(caravanParty, settlement))
+        {
+            __result = -1f;
+            return;
+        }
+
         PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leader);
-        if (!settings.FilterSettlements || settings.FilteredSettlements?.Count == 0)
+        if (!settings.FilterSettlements
+            || settings.FilteredSettlements is null
+            || settings.FilteredSettlements.Count == 0)
         {
             return;
         }
 
-        if (!(settings.FilteredSettlements?.Contains(settlement) ?? false))
+        if (settings.FilteredSettlements.Contains(settlement))
+        {
+            return;
+        }
+
+        // Only enforce the whitelist if at least one OTHER filtered town is currently safe;
+        // otherwise let the caravan route to safe towns instead of stalling in its current town.
+        bool hasSafeFilteredTown = settings.FilteredSettlements.Any(candidate =>
+            candidate is not null
+            && candidate.IsTown
+            && candidate != caravanParty.CurrentSettlement
+            && !IsUnsafeForCaravan(caravanParty, candidate));
+
+        if (hasSafeFilteredTown)
         {
             __result = -1f;
         }
+    }
+
+    private static bool IsUnsafeForCaravan(MobileParty caravanParty, Settlement settlement)
+    {
+        return settlement.IsUnderSiege
+            || (caravanParty.MapFaction is not null
+                && settlement.MapFaction is not null
+                && FactionManager.IsAtWarAgainstFaction(caravanParty.MapFaction, settlement.MapFaction));
     }
 }

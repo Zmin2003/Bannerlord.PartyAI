@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain;
+using Bannerlord.PartyAI.Domain;
 using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using HarmonyLib;
@@ -18,7 +18,7 @@ namespace Bannerlord.PartyAI.Patches;
 
 internal class RecruitmentCampaignBehaviorPatches
 {
-    private static MethodInfo GetRecruitVolunteerFromIndividualMethod = default!;
+    private static MethodInfo? GetRecruitVolunteerFromIndividualMethod;
 
     public static void Apply(Harmony harmony)
     {
@@ -30,6 +30,7 @@ internal class RecruitmentCampaignBehaviorPatches
             "GetRecruitVolunteerFromIndividual");
         if (GetRecruitVolunteerFromIndividualMethod is null)
         {
+            TaleWorlds.Library.Debug.Print("[PartyAI] Skipping recruitment patches: RecruitmentCampaignBehavior.GetRecruitVolunteerFromIndividual not found.");
             return;
         }
 
@@ -42,7 +43,10 @@ internal class RecruitmentCampaignBehaviorPatches
 
     private static bool ApplyInternalPrefix(MobileParty side1Party, Settlement settlement, Hero individual, CharacterObject troop, int number, int bitCode, RecruitingDetail detail)
     {
-        if (!SubModule.PartySettingsManager.IsManageable(side1Party.LeaderHero))
+        if (SubModule.PartySettingsManager is null
+            || side1Party?.Party is null
+            || troop is null
+            || !SubModule.PartySettingsManager.IsManageable(side1Party.LeaderHero))
         {
             return true;
         }
@@ -55,8 +59,7 @@ internal class RecruitmentCampaignBehaviorPatches
         }
 
         // if we're going to convert the troop anyway, it doesn't matter
-        if ((SubModule.PartySettingsManager.AllowTroopConversion
-                || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(side1Party)
             && heroSettings.PartyTemplate != null)
         {
             return true;
@@ -76,6 +79,13 @@ internal class RecruitmentCampaignBehaviorPatches
         MobileParty mobileParty,
         Settlement settlement)
     {
+        if (SubModule.PartySettingsManager is null
+            || mobileParty?.Party is null
+            || settlement is null)
+        {
+            return true;
+        }
+
         var hero = mobileParty.LeaderHero;
         if (hero is null || !SubModule.PartySettingsManager.IsManageable(hero))
         {
@@ -108,6 +118,7 @@ internal class RecruitmentCampaignBehaviorPatches
         if (behavior is null
             || mobileParty?.Party is null
             || settlement is null
+            || settings is null
             || !settings.AllowRecruitment)
         {
             return 0;
@@ -134,7 +145,8 @@ internal class RecruitmentCampaignBehaviorPatches
                 break;
             }
 
-            if (volunteer.Index < 0
+            if (volunteer.Notable?.VolunteerTypes is null
+                || volunteer.Index < 0
                 || volunteer.Index >= volunteer.Notable.VolunteerTypes.Length
                 || volunteer.Notable.VolunteerTypes[volunteer.Index] != volunteer.Troop)
             {

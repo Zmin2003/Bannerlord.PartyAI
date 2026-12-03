@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using HarmonyLib.PatchBuilder;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
@@ -35,7 +35,7 @@ internal class ArmyPatches
     {
         // this patches an issue where Army._hourlyTickEvent will be null for some reason
         // and cause a crash on army dispersion
-        if (HourlyTickEvent is null || AddEventHandlers is null)
+        if (__instance is null || HourlyTickEvent is null || AddEventHandlers is null)
         {
             return;
         }

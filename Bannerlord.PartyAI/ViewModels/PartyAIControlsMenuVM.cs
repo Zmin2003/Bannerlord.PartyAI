@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.ViewModels.Components;
+using Bannerlord.PartyAI.ViewModels.Components;
 using Bannerlord.PartyAI.ViewModels.Dialogs;
 using Bannerlord.PartyAI.ViewModels.Dropdowns;
 using Bannerlord.PartyAI.ViewModels.MenuItemVMs;
@@ -79,13 +79,13 @@ public class PartyAIControlsMenuVM : ViewModel
     [DataSourceProperty] public string PasteText => new TextObject("{=PAI_UI_PASTE}Paste").ToString();
     [DataSourceProperty] public string CancelCopyText => GameTexts.FindText("str_cancel").ToString();
     [DataSourceProperty] public string SelectAllText => new TextObject("{=PAI_UI_SELECT_ALL}All").ToString();
-    [DataSourceProperty] public string EmptyStateTitle => new TextObject("{=PAI_UI_EMPTY_TITLE}No manageable parties or fiefs").ToString();
-    [DataSourceProperty] public string EmptyStateText => new TextObject("{=PAI_UI_EMPTY_TEXT}Create a clan party, enable caravan management, or acquire a fief to manage it here.").ToString();
-    [DataSourceProperty] public string NameColumnText => new TextObject("{=PAI_UI_COLUMN_NAME}Party / Fief").ToString();
+    [DataSourceProperty] public string EmptyStateTitle => new TextObject("{=PAI_UI_EMPTY_TITLE}No manageable parties or garrisons").ToString();
+    [DataSourceProperty] public string EmptyStateText => new TextObject("{=PAI_UI_EMPTY_TEXT}Create a clan party, enable caravan management, or enable garrison management to manage it here.").ToString();
+    [DataSourceProperty] public string NameColumnText => new TextObject("{=PAI_UI_COLUMN_NAME}Party / Garrison").ToString();
     [DataSourceProperty] public string StrengthColumnText => new TextObject("{=PAI_UI_COLUMN_STRENGTH}Strength").ToString();
     [DataSourceProperty] public string CompositionColumnText => new TextObject("{=PAI_UI_COLUMN_COMPOSITION}Composition").ToString();
     [DataSourceProperty] public string TemplateColumnText => new TextObject("{=PAI_UI_COLUMN_TEMPLATE}Template").ToString();
-    [DataSourceProperty] public string StatusColumnText => new TextObject("{=PAI_UI_COLUMN_STATUS}Order / Town status").ToString();
+    [DataSourceProperty] public string StatusColumnText => new TextObject("{=PAI_UI_COLUMN_STATUS}Order / Status").ToString();
 
     [DataSourceProperty]
     public string SelectionStatusText
@@ -130,12 +130,6 @@ public class PartyAIControlsMenuVM : ViewModel
     public string CreateTemplateText => new TextObject("{=PAIVTBDYD5s}Create Template").ToString();
 
     [DataSourceProperty]
-    public string ImportTemplateText => new TextObject("{=PAI_TEMPLATE_IMPORT_BUTTON}Online Template").ToString();
-
-    [DataSourceProperty]
-    public HintViewModel ImportTemplateHint => new(new TextObject("{=PAI_TEMPLATE_IMPORT_HINT}Import a validated troop template and composition from an HTTPS JSON URL."));
-
-    [DataSourceProperty]
     public string DeletePartyTemplateText => new TextObject("{=PAR1D0VvXKZ}Delete Template").ToString();
 
     [DataSourceProperty]
@@ -152,9 +146,6 @@ public class PartyAIControlsMenuVM : ViewModel
 
     [DataSourceProperty]
     public string EditDefaultSettingsText => new TextObject("{=PAI34RDUeMT}Default Settings").ToString();
-
-    [DataSourceProperty]
-    public string TownManagementText => new TextObject("{=PAI_TOWN_MANAGEMENT_BUTTON}Town Management").ToString();
 
     [DataSourceProperty]
     public string DoneText => GameTexts.FindText("str_done").ToString();
@@ -218,20 +209,15 @@ public class PartyAIControlsMenuVM : ViewModel
         GameStateManager.Current.PopState();
     }
 
-    public void CreatePartyTemplate() => CreateTemplate.Create();
+    public void CreatePartyTemplate() => NewTemplateModal.Show();
 
-    public void ImportPartyTemplate() => ImportTemplate.Show(RefreshPartyList);
+    public void DeletePartyTemplate() => DeleteTemplateModal.Show(onConfirm: RefreshPartyList);
 
-    public void DeletePartyTemplate() => DeleteTemplate.Delete(RefreshPartyList);
-
-    public void FineTunePartyTemplate() => Dialogs.FineTune.Tune();
+    public void FineTunePartyTemplate() => FineTuneTemplateModal.Show();
 
     public void OpenModOptions() => SubModule.InformationManager.ShowModOptionsInquiry(RefreshPartyList);
 
     public void EditDefaultSettings() => SubModule.InformationManager.ShowDefaultSettingsInquiry();
-
-    public void OpenTownManagementOptions()
-        => SubModule.InformationManager.ShowTownManagementOptionsInquiry(RefreshPartyList);
 
     private void OnNewPartySelectionOver()
     {
@@ -293,10 +279,8 @@ public class PartyAIControlsMenuVM : ViewModel
         }
         foreach (Settlement settlement in Settlement.All)
         {
-            bool isManagedGarrison = SubModule.PartySettingsManager.IsGarrisonManageable(settlement)
-                && settlement.Town?.GarrisonParty?.Party != null;
-            bool isManagedTown = SubModule.TownManagementBehavior.IsTownManageable(settlement);
-            if (isManagedGarrison || isManagedTown)
+            if (SubModule.PartySettingsManager.IsGarrisonManageable(settlement)
+                && settlement.Town?.GarrisonParty?.Party != null)
             {
                 list.Add(new PartyAIControlsMenuSettlementVM(settlement, this));
             }
@@ -347,13 +331,17 @@ public class PartyAIControlsMenuVM : ViewModel
         switch (sortType)
         {
             case PartySortType.Clan:
-                newParties = PartyList.OrderByDescending(p => p.Leader.Clan.Equals(Clan.PlayerClan)).ThenByDescending(p => p.Leader.Clan.Tier).ThenByDescending(p => p.Leader.IsClanLeader).ToList();
+                newParties = PartyList
+                    .OrderByDescending(p => p.Leader?.Clan?.Equals(Clan.PlayerClan) == true)
+                    .ThenByDescending(p => p.Leader?.Clan?.Tier ?? 0)
+                    .ThenByDescending(p => p.Leader?.IsClanLeader == true)
+                    .ToList();
                 break;
             case PartySortType.Army:
                 newParties = PartyList.OrderByDescending(p => p.Army != null).ThenBy(p => p.Army?.Name?.ToString() ?? String.Empty).ThenByDescending(p => p.IsArmyLeader).ToList();
                 break;
             case PartySortType.Alphabetical:
-                newParties = PartyList.OrderBy(p => (p.IsLordParty || p.IsCaravan) ? p.Leader.Name?.ToString() : (p.Settlement?.Name.ToString()) ?? string.Empty).ToList();
+                newParties = PartyList.OrderBy(p => (p.IsLordParty || p.IsCaravan) ? (p.Leader?.Name?.ToString() ?? string.Empty) : (p.Settlement?.Name?.ToString() ?? string.Empty)).ToList();
                 break;
             case PartySortType.Troops:
                 newParties = PartyList.OrderBy(p => p.Party?.NumberOfAllMembers).ToList();
@@ -425,10 +413,13 @@ public class PartyAIControlsMenuVM : ViewModel
         if (_copySource != null) { return; }
         CopyPaste.CopyCallback(vm.Settings, (List<InquiryElement> list) =>
         {
+            if (list is null || list.Count == 0)
+            {
+                return;
+            }
+
             _copySource = list;
             _copySourceName = vm.LeaderName;
-            bool copiesTownManagement = list.Any(source => source.Identifier
-                is Bannerlord.PartyAI.Models.TownManagementSettlementSettings);
             vm.CopyPasteToggle.IsSelected = false;
             vm.CopyPasteToggle.IsDisabled = true;
             AllowCopy = false;
@@ -442,11 +433,7 @@ public class PartyAIControlsMenuVM : ViewModel
                     bool sameEntityType = item.IsLordParty == vm.IsLordParty
                         && item.IsCaravan == vm.IsCaravan
                         && item.IsSettlement == vm.IsSettlement;
-                    bool acceptsTownManagement = !copiesTownManagement
-                        || (item.Settlement is Settlement settlement
-                            && SubModule.TownManagementBehavior.IsTownManageable(settlement));
-                    item.CopyPasteToggle.IsDisabled = !sameEntityType
-                        || !acceptsTownManagement;
+                    item.CopyPasteToggle.IsDisabled = !sameEntityType;
                 }
             }
 

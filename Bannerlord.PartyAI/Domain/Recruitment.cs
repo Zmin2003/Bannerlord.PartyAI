@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using System;
 using System.Collections.Generic;
@@ -18,6 +18,12 @@ public static class Recruitment
     private static readonly Dictionary<CharacterObject, List<CharacterObject>> UpgradeTargetCache = new();
     private static readonly Dictionary<CultureObject, List<CharacterObject>> TroopTreeCache = new();
 
+    internal static void ClearCaches()
+    {
+        UpgradeTargetCache.Clear();
+        TroopTreeCache.Clear();
+    }
+
     public static bool ShouldRecruit(
         PartyComposition comp,
         PartyAiEntitySettings heroSettings,
@@ -26,9 +32,13 @@ public static class Recruitment
         bool mustBeOnePlus = true,
         bool allowConversionFallback = false)
     {
+        if (comp is null || heroSettings is null || troop is null || party is null)
+        {
+            return false;
+        }
+
         if (allowConversionFallback
-            && (SubModule.PartySettingsManager.AllowTroopConversion
-                || heroSettings.SettlementAutomation == SettlementAutomationLevel.Full)
+            && CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
             && heroSettings.PartyTemplate != null)
         {
             return true;
@@ -49,8 +59,8 @@ public static class Recruitment
         {
             var targetRatio = heroSettings.Composition[formationClass];
             var currentRatio = comp[formationClass];
-            float need = targetRatio - currentRatio;
-            need *= party.PartySizeLimit;
+            var needRatio = targetRatio - currentRatio;
+            var need = needRatio * party.PartySizeLimit;
 
             if (need >= (mustBeOnePlus ? 1f : 0.4f))
             {
@@ -63,8 +73,13 @@ public static class Recruitment
 
     public static PartyComposition GetPartyComposition(PartyBase party, PartyAiEntitySettings heroSettings, CharacterObject? ignore = null)
     {
-        PAICustomTemplate? template = heroSettings.PartyTemplate;
         PartyComposition resultComposition = new();
+        if (party?.MemberRoster is null || heroSettings is null)
+        {
+            return resultComposition;
+        }
+
+        PAICustomTemplate? template = heroSettings.PartyTemplate;
         float total = party.PartySizeLimit;
 
         if (total <= 0)
@@ -167,12 +182,12 @@ public static class Recruitment
     {
         TroopRoster results = TroopRoster.CreateDummyTroopRoster();
         List<CharacterObject> characters = new();
-        Occupation[] occupations = new Occupation[3] { Occupation.Soldier, Occupation.Mercenary, Occupation.CaravanGuard };
-        List<CharacterObject> exclude = new();
+        Occupation[] occupations = [Occupation.Soldier, Occupation.Mercenary, Occupation.CaravanGuard];
 
         foreach (CharacterObject troop in CharacterObject.All)
         {
-            if (!characters.Contains(troop) && !troop.IsHero && troop.Culture != null && !troop.Culture.IsBandit && occupations.Contains(troop.Occupation))
+            if (!characters.Contains(troop) && !troop.IsHero && troop.Culture != null
+                && !troop.Culture.IsBandit && occupations.Contains(troop.Occupation))
             {
                 characters.AppendList(TraverseTree(troop).Where(co => co.UpgradeTargets?.Length == 0).ToList());
             }
@@ -223,18 +238,24 @@ public static class Recruitment
     public static List<NotableVolunteer> CollectEligibleVolunteers(MobileParty mobileParty, Settlement settlement, PartyAiEntitySettings settings, PartyComposition partyComposition)
     {
         var eligibleVolunteers = new List<NotableVolunteer>();
-        if (mobileParty?.Party is null || settlement?.Notables is null)
+        if (mobileParty?.Party is null || settlement?.Notables is null || settings is null)
         {
             return eligibleVolunteers;
         }
 
         var volunteerModel = Campaign.Current?.Models?.VolunteerModel;
-        if (volunteerModel is null)
+        var partyWageModel = Campaign.Current?.Models?.PartyWageModel;
+        if (volunteerModel is null || partyWageModel is null)
         {
             return eligibleVolunteers;
         }
 
-        var hero = mobileParty.LeaderHero;
+        var buyer = mobileParty.IsGarrison ? mobileParty.Party.Owner : mobileParty.LeaderHero;
+        if (buyer is null)
+        {
+            return eligibleVolunteers;
+        }
+
         foreach (var notable in settlement.Notables)
         {
             if (notable?.VolunteerTypes is null || !notable.IsAlive)
@@ -242,7 +263,6 @@ public static class Recruitment
                 continue;
             }
 
-            var buyer = mobileParty.IsGarrison ? mobileParty.Party.Owner : mobileParty.LeaderHero;
             int maxIndex = volunteerModel.MaximumIndexHeroCanRecruitFromHero(buyer, notable);
             maxIndex = Math.Min(maxIndex, notable.VolunteerTypes.Length - 1);
 
@@ -255,7 +275,9 @@ public static class Recruitment
                     continue;
                 }
 
-                if (!CanAffordVolunteer(mobileParty, troop, buyer))
+                var wage = partyWageModel.GetCharacterWage(troop);
+                var budget = mobileParty.GetAvailableWageBudget();
+                if (budget < wage)
                 {
                     continue;
                 }
@@ -282,21 +304,29 @@ public static class Recruitment
         CharacterObject troop,
         Hero? buyer = null)
     {
-        buyer ??= mobileParty.IsGarrison
-            ? mobileParty.Party.Owner
-            : mobileParty.LeaderHero;
-        if (buyer is null)
+        if (mobileParty?.Party is null || troop is null)
         {
             return false;
         }
 
-        int recruitmentCost = Campaign.Current.Models.PartyWageModel
+        buyer ??= mobileParty.IsGarrison
+            ? mobileParty.Party.Owner
+            : mobileParty.LeaderHero;
+        var wageModel = Campaign.Current?.Models?.PartyWageModel;
+        if (buyer is null || wageModel is null)
+        {
+            return false;
+        }
+
+        int recruitmentCost = wageModel
             .GetTroopRecruitmentCost(troop, buyer)
             .RoundedResultNumber;
-        int wage = Campaign.Current.Models.PartyWageModel.GetCharacterWage(troop);
-        int availableGold = mobileParty == MobileParty.MainParty
+        int wage = wageModel.GetCharacterWage(troop);
+        int availableGold = (mobileParty == MobileParty.MainParty || mobileParty.IsGarrison)
             ? buyer.Gold
-            : Math.Min(buyer.Gold, mobileParty.PartyTradeGold);
+            : mobileParty.IsCaravan
+                ? Math.Max(0, mobileParty.PartyTradeGold - CampaignBehaviors.PartyAITroopRecruiter.CaravanTradeCapitalReserve)
+                : Math.Max(buyer.Gold, mobileParty.PartyTradeGold);
 
         return availableGold >= recruitmentCost
             && mobileParty.GetAvailableWageBudget() >= wage;

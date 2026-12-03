@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 
@@ -17,7 +17,12 @@ internal class PartyDestroyedClearOrdersBehavior : CampaignBehaviorBase
 
     private void OnMobilePartyDestroyed(MobileParty destroyedParty, PartyBase destroyerParty)
     {
-        var hero = destroyedParty?.LeaderHero;
+        if (destroyedParty is null || SubModule.PartySettingsManager is null)
+        {
+            return;
+        }
+
+        var hero = destroyedParty.LeaderHero;
         if (hero is not null && SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(hero);

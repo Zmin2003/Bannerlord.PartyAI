@@ -1,4 +1,4 @@
-﻿using TaleWorlds.CampaignSystem;
+using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 
 namespace Bannerlord.PartyAI.CampaignBehaviors;
@@ -18,6 +18,7 @@ internal class ResetPartyAiBehavior : CampaignBehaviorBase
     {
         if (party is null
             || party.LeaderHero is not Hero hero
+            || SubModule.PartySettingsManager is null
             || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;

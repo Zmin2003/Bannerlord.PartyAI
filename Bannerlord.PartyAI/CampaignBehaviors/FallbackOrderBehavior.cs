@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
 
@@ -18,7 +18,9 @@ internal class FallbackOrderBehavior : CampaignBehaviorBase
     private void OnHourlyTickParty(MobileParty party)
     {
         var hero = party?.LeaderHero;
-        if (!SubModule.PartySettingsManager.IsHeroManageable(hero))
+        if (party is null
+            || SubModule.PartySettingsManager is null
+            || !SubModule.PartySettingsManager.IsHeroManageable(hero))
         {
             return;
         }

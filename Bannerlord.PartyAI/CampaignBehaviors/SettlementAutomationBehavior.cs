@@ -3,7 +3,6 @@ using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.Patches;
 using HarmonyLib;
 using System;
-using System.Linq;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
@@ -39,8 +38,9 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
     private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
     {
-        Hero leader = party?.LeaderHero ?? hero;
-        if (party?.Party is null
+        Hero? leader = party?.LeaderHero ?? hero;
+        if (SubModule.PartySettingsManager is null
+            || party?.Party is null
             || leader is null
             || settlement is null
             || (!settlement.IsTown && !settlement.IsVillage)
@@ -70,19 +70,18 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
         if (settings.SettlementAutomation == SettlementAutomationLevel.Full)
         {
-            balanced = _troopRecruiter.BalancePartyNow(party, settings);
+            if (PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party))
+            {
+                balanced = _troopRecruiter.BalancePartyNow(party, settings);
+            }
+
             equipped = HeroEquipmentOptimizer.OptimizeParty(party);
         }
 
         if (party == MobileParty.MainParty
             && (recruited > 0 || upgraded > 0 || balanced > 0 || equipped > 0))
         {
-            TextObject message = new("{=PAI_AUTOMATION_RESULT}Party AI: recruited {RECRUITED}, upgraded {UPGRADED}, balanced {BALANCED}, equipped {EQUIPPED}.");
-            message.SetTextVariable("RECRUITED", recruited);
-            message.SetTextVariable("UPGRADED", upgraded);
-            message.SetTextVariable("BALANCED", balanced);
-            message.SetTextVariable("EQUIPPED", equipped);
-            TaleWorlds.Library.InformationManager.DisplayMessage(new(message.ToString()));
+            DisplayAutomationResult(recruited, upgraded, balanced, equipped);
         }
     }
 
@@ -91,7 +90,14 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
         Settlement settlement,
         PartyAiEntitySettings settings)
     {
+        if (!settings.AllowRecruitment)
+        {
+            return 0;
+        }
+
         if (!settings.RecruitFromEnemySettlements
+            && party.MapFaction is not null
+            && settlement.MapFaction is not null
             && FactionManager.IsAtWarAgainstFaction(party.MapFaction, settlement.MapFaction))
         {
             return 0;
@@ -99,6 +105,10 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
         RecruitmentCampaignBehavior? behavior = Campaign.Current?
             .GetCampaignBehavior<RecruitmentCampaignBehavior>();
+        if (behavior is null)
+        {
+            return 0;
+        }
 
         return RecruitmentCampaignBehaviorPatches.RecruitEligibleVolunteers(
             behavior,
@@ -126,11 +136,6 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
             return 0;
         }
 
-        int powerBefore = party.MemberRoster
-            .GetTroopRoster()
-            .Where(element => element.Character is not null && !element.Character.IsHero)
-            .Sum(element => element.Character.Tier * element.Number);
-
         try
         {
             UpgradeReadyTroopsMethod.Invoke(behavior, [party.Party]);
@@ -143,19 +148,15 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
             return 0;
         }
 
-        int powerAfter = party.MemberRoster
-            .GetTroopRoster()
-            .Where(element => element.Character is not null && !element.Character.IsHero)
-            .Sum(element => element.Character.Tier * element.Number);
-
-        return Math.Max(0, powerAfter - powerBefore);
+        return 0;
     }
 
     private void OnLootDistributedToParty(PartyBase winnerParty, PartyBase defeatedParty, ItemRoster lootedItems)
     {
         MobileParty? party = winnerParty?.MobileParty;
         Hero? leader = party?.LeaderHero;
-        if (party is null
+        if (SubModule.PartySettingsManager is null
+            || party is null
             || leader is null
             || !SubModule.PartySettingsManager.IsSettlementAutomationEligible(leader))
         {
@@ -165,7 +166,21 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
         PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leader);
         if (settings.SettlementAutomation == SettlementAutomationLevel.Full)
         {
-            HeroEquipmentOptimizer.OptimizeParty(party);
+            int equipped = HeroEquipmentOptimizer.OptimizeParty(party);
+            if (party == MobileParty.MainParty && equipped > 0)
+            {
+                DisplayAutomationResult(0, 0, 0, equipped);
+            }
         }
+    }
+
+    private static void DisplayAutomationResult(int recruited, int upgraded, int balanced, int equipped)
+    {
+        TextObject message = new("{=PAI_AUTOMATION_RESULT}Party AI: recruited {RECRUITED}, upgraded {UPGRADED}, balanced {BALANCED}, equipped {EQUIPPED}.");
+        message.SetTextVariable("RECRUITED", recruited);
+        message.SetTextVariable("UPGRADED", upgraded);
+        message.SetTextVariable("BALANCED", balanced);
+        message.SetTextVariable("EQUIPPED", equipped);
+        TaleWorlds.Library.InformationManager.DisplayMessage(new(message.ToString()));
     }
 }

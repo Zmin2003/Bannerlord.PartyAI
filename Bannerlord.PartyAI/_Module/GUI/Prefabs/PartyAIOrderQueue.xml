@@ -72,7 +72,6 @@
 											<Children>
 												<ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" UpdateChildrenStates="true" Command.Click='MoveUp' IsEnabled="@CanMoveUp" IsVisible="@IsEnabled">
 												  <Children>
-													<HintWidget DataSource="{MoveUpHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 													<BrushWidget Id="MoveUpBrush" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!PartyRow.Height" SuggestedHeight="!PartyRow.Height" HorizontalAlignment="Right" VerticalAlignment="Center" Brush="PartyAI.Menu.UpArrow" />
 												  </Children>
 												</ButtonWidget>
@@ -84,7 +83,6 @@
 											<Children>
 												<ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" UpdateChildrenStates="true" Command.Click='MoveDown' IsEnabled="@CanMoveDown" IsVisible="@IsEnabled">
 												  <Children>
-													<HintWidget DataSource="{MoveDownHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 													<BrushWidget Id="MoveDownBrush" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!PartyRow.Height" SuggestedHeight="!PartyRow.Height" HorizontalAlignment="Right" VerticalAlignment="Center" Brush="PartyAI.Menu.DownArrow" />
 												  </Children>
 												</ButtonWidget>
@@ -98,7 +96,6 @@
 											<Children>
 												<ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" UpdateChildrenStates="true" Command.Click='DeleteOrder' IsEnabled="@IsEnabled" IsVisible="@IsEnabled">
 												  <Children>
-													<HintWidget DataSource="{ChangeHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 													<BrushWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="25" SuggestedHeight="25" HorizontalAlignment="Right" VerticalAlignment="Center" Brush="SaveLoad.DeleteSave.Button" />
 												  </Children>
 												</ButtonWidget>

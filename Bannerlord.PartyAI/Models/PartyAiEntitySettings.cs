@@ -1,4 +1,5 @@
-﻿using Bannerlord.PartyAI.Domain.Models;
+using Bannerlord.PartyAI.Domain.Models;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -7,24 +8,21 @@ using TaleWorlds.CampaignSystem.Map;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Settlements;
 using TaleWorlds.SaveSystem;
-using static TaleWorlds.CampaignSystem.Party.MobileParty;
 
 namespace Bannerlord.PartyAI.Models;
 
 public class PartyAiEntitySettings
 {
+    // Retired SaveableProperty IDs (never reuse):
+    //   2 - native Hero.CanJoinArmy
+    //   3 - native Hero.CanDonateTroopsToGarrison
+    //   4 - native Hero.CanRaid
+    //   9 - pre-1.5 objective cache (handled by PartyAiSaveCompatibilityPatches)
     [SaveableProperty(1)] public Hero? Hero { get; private set; }
-    [SaveableProperty(2)] public bool AllowJoinArmies { get; set; } = true;
-    [SaveableProperty(3)] public bool AllowDonateTroops { get; set; } = true;
-    [SaveableProperty(4)] public bool AllowRaidVillages { get; set; } = true;
     [SaveableProperty(5)] public PAICustomTemplate? PartyTemplate { get; set; }
     [SaveableProperty(6)] public PartyComposition Composition { get; set; }
     [SaveableProperty(7)] public bool AllowLordPrisoners { get; set; } = true;
     [SaveableProperty(8)] public PartyAiOrder? Order { get; private set; }
-#if LOWER_THAN_1_5
-    [SaveableProperty(9)]
-#endif
-    public PartyObjective CachedPartyObjective { get; set; }
     [SaveableProperty(10)] public bool AllowSieging { get; set; } = true;
     [SaveableProperty(11)] public Settlement? Settlement { get; private set; }
     [SaveableProperty(12)] public bool BuyHorses { get; set; }
@@ -64,7 +62,9 @@ public class PartyAiEntitySettings
     public PartyAiEntitySettings(PartyAiEntitySettings cloneFrom)
     {
         PartyTemplate = cloneFrom.PartyTemplate;
-        Composition = new PartyComposition(cloneFrom.Composition);
+        Composition = cloneFrom.Composition is not null
+            ? new PartyComposition(cloneFrom.Composition)
+            : new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
         CopyOptionsFrom(cloneFrom);
     }
 
@@ -93,7 +93,7 @@ public class PartyAiEntitySettings
 
         var party = Hero?.PartyBelongedTo;
         var army = party?.Army;
-        var armyLeader = army?.LeaderParty.LeaderHero;
+        var armyLeader = army?.LeaderParty?.LeaderHero;
         if (army is not null
             && armyLeader != Hero
             && armyLeader != Hero.MainHero)
@@ -102,12 +102,10 @@ public class PartyAiEntitySettings
         }
 
         NormalizeOrderQueue();
-        if (HasActiveOrder && Order.AutomationToken == 0)
+        if (HasActiveOrder)
         {
             OrderQueue.Insert(0, Order);
         }
-
-        OrderQueue.RemoveAll(queuedOrder => queuedOrder.AutomationToken != 0);
 
         Order = order;
     }
@@ -124,110 +122,39 @@ public class PartyAiEntitySettings
         FallbackOrder = order;
     }
 
-    internal bool TryBeginAutomaticOrder(
-        PartyAiOrder automaticOrder,
-        out PartyAiOrder? suspendedOrder,
-        out List<PartyAiOrder> suspendedQueue)
+    internal void ScrubLegacyOrders()
     {
-        suspendedOrder = null;
-        suspendedQueue = new();
-
-        if (Settlement is not null
-            || automaticOrder is null
-            || automaticOrder.AutomationToken <= 0
-            || automaticOrder.Behavior == PartyAiOrderType.None
-            || (Order is not null && Order.AutomationToken != 0))
-        {
-            return false;
-        }
-
         NormalizeOrderQueue();
-        OrderQueue.RemoveAll(order => order.AutomationToken != 0);
 
-        suspendedOrder = Order is null ? null : new PartyAiOrder(Order);
-        suspendedQueue = OrderQueue
-            .Where(order => order is not null)
-            .Select(order => new PartyAiOrder(order))
-            .ToList();
+        OrderQueue.RemoveAll(IsLegacyOrInvalidOrder);
 
-        Order = automaticOrder;
-        OrderQueue.Clear();
-        UnlockPartyAi();
-        return true;
-    }
-
-    internal bool TryRestoreAutomaticOrder(
-        int automationToken,
-        PartyAiOrder? suspendedOrder,
-        IEnumerable<PartyAiOrder>? suspendedQueue)
-    {
-        if (Settlement is not null || automationToken <= 0)
-        {
-            return false;
-        }
-
-        NormalizeOrderQueue();
-        if (Order is not null && Order.AutomationToken != automationToken)
-        {
-            RemoveAutomaticOrderFromQueue(automationToken);
-            return false;
-        }
-
-        List<PartyAiOrder> queuedWhileAutomatic = OrderQueue
-            .Where(order => order is not null && order.AutomationToken == 0)
-            .Select(order => new PartyAiOrder(order))
-            .ToList();
-        Order = suspendedOrder is null || suspendedOrder.AutomationToken != 0
-            ? null
-            : new PartyAiOrder(suspendedOrder);
-        OrderQueue = suspendedQueue?
-            .Where(order => order is not null && order.AutomationToken == 0)
-            .Select(order => new PartyAiOrder(order))
-            .ToList() ?? new();
-        OrderQueue.AddRange(queuedWhileAutomatic);
-        UnlockPartyAi();
-        return true;
-    }
-
-    internal void AbandonAutomaticOrder(int automationToken)
-    {
-        if (automationToken <= 0)
-        {
-            return;
-        }
-
-        NormalizeOrderQueue();
-        if (Order?.AutomationToken == automationToken)
+        if (Order is not null && IsLegacyOrInvalidOrder(Order))
         {
             Order = null;
+            if (OrderQueue.Count > 0)
+            {
+                Order = OrderQueue[0];
+                OrderQueue.RemoveAt(0);
+            }
+
+            Hero?.PartyBelongedTo?.Ai?.SetDoNotMakeNewDecisions(false);
         }
 
-        RemoveAutomaticOrderFromQueue(automationToken);
-        UnlockPartyAi();
+        if (FallbackOrder is not null && IsLegacyOrInvalidOrder(FallbackOrder))
+        {
+            FallbackOrder = null;
+        }
     }
 
-    private void RemoveAutomaticOrderFromQueue(int automationToken)
-    {
-        NormalizeOrderQueue();
-        OrderQueue.RemoveAll(order => order.AutomationToken == automationToken);
-    }
+    private static bool IsLegacyOrInvalidOrder(PartyAiOrder order)
+        => order.Behavior == PartyAiOrderType.AttackParty
+            || !Enum.IsDefined(typeof(PartyAiOrderType), order.Behavior)
+            || order.AutomationToken > 0;
 
     private void NormalizeOrderQueue()
     {
         OrderQueue ??= new();
         OrderQueue.RemoveAll(order => order is null);
-    }
-
-    private void UnlockPartyAi()
-    {
-        MobileParty? party = Hero?.PartyBelongedTo;
-        if (party?.Ai is null)
-        {
-            return;
-        }
-
-        party.Ai.SetDoNotMakeNewDecisions(false);
-        party.Ai.RethinkAtNextHourlyTick = true;
     }
 
     [MemberNotNullWhen(true, nameof(Order))]
@@ -240,15 +167,8 @@ public class PartyAiEntitySettings
             return;
         }
 
-#if LOWER_THAN_1_5
-        if (Hero.IsPartyLeader && Hero.PartyBelongedTo != null && HasActiveOrder)
-        {
-            Hero.PartyBelongedTo.SetPartyObjective(CachedPartyObjective);
-        }
-#endif
-
         NormalizeOrderQueue();
-        Hero?.PartyBelongedTo?.Ai.SetDoNotMakeNewDecisions(false);
+        Hero?.PartyBelongedTo?.Ai?.SetDoNotMakeNewDecisions(false);
 
         Order = null;
 
@@ -273,21 +193,20 @@ public class PartyAiEntitySettings
             return;
         }
 
-        AllowJoinArmies = settings.AllowJoinArmies;
-        AllowDonateTroops = settings.AllowDonateTroops;
         AllowTakeTroopsFromSettlement = settings.AllowTakeTroopsFromSettlement;
         AllowSieging = settings.AllowSieging;
-        AllowRaidVillages = settings.AllowRaidVillages;
         AllowLordPrisoners = settings.AllowLordPrisoners;
         BuyHorses = settings.BuyHorses;
-        Composition = new PartyComposition(settings.Composition);
+        Composition = settings.Composition is not null
+            ? new PartyComposition(settings.Composition)
+            : new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
         BuyHorsesBudget = settings.BuyHorsesBudget;
         MaxTroopTier = settings.MaxTroopTier;
         AllowRecruitment = settings.AllowRecruitment;
         FilterSettlements = settings.FilterSettlements;
         FilteredSettlements = settings.FilteredSettlements?.ToList() ?? new();
         OrderQueue = settings.OrderQueue?
-            .Where(order => order is not null && order.AutomationToken == 0)
+            .Where(order => order is not null)
             .Select(order => new PartyAiOrder(order))
             .ToList() ?? [];
         AutoRecruitment = settings.AutoRecruitment;
@@ -311,7 +230,8 @@ public class PartyAiEntitySettings
     internal void ResetBudgets()
     {
         BuyHorsesBudgetToday = BuyHorsesBudget;
-        TroopsConvertibleToday = SubModule.PartySettingsManager.TroopsConvertedPerDay > 0 ? SubModule.PartySettingsManager.TroopsConvertedPerDay : int.MaxValue;
+        int convertedPerDay = SubModule.PartySettingsManager?.TroopsConvertedPerDay ?? 4;
+        TroopsConvertibleToday = convertedPerDay > 0 ? convertedPerDay : int.MaxValue;
     }
 
     internal void DeductHorseBudget(int amount) => BuyHorsesBudgetToday -= amount;

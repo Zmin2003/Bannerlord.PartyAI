@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.CampaignBehaviors;
+using Bannerlord.PartyAI.CampaignBehaviors;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels.Components;
 using Bannerlord.PartyAI.ViewModels.Dropdowns;
@@ -147,7 +147,7 @@ public class PartyAIModOptionsVM : ViewModel
         AutoCreateClanCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_CREATE_CARAVANS}Auto Create Clan Caravans"),
             _autoCreationBehavior?.AutoCreateClanCaravans ?? false,
-            new TextObject("{=PAI_AUTO_CREATE_CARAVANS_HINT}While the main party is in a safe town, automatically pay for at most one caravan per day until the configured limit is reached. The best available companion is selected by trade, scouting and tactics skill."));
+            new TextObject("{=PAI_AUTO_CREATE_CARAVANS_HINT}Automatically form at most one caravan per day in a safe town until the configured limit is reached, using eligible companions without party roles from the player party or idle clan heroes waiting in safe towns. The best available leader is chosen by trade, scouting, tactics, and riding skill."));
 
         AutoCreateEliteCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_ELITE_CARAVANS}Use Elite Caravans"),
@@ -158,22 +158,12 @@ public class PartyAIModOptionsVM : ViewModel
             SubModule.PartySettingsManager.ControlPanelModiferKey,
             SubModule.PartySettingsManager.ControlPanelKey,
             true);
-        CommandedPartiesKeySelector = new(
-            SubModule.PartySettingsManager.CommandedPartiesModiferKey,
-            SubModule.PartySettingsManager.CommandedPartiesKey,
-            true);
-        CommandPartiesKeySelector = new(
-            TaleWorlds.InputSystem.InputKey.Invalid,
-            SubModule.PartySettingsManager.CommandPartiesKey,
-            false);
         BattleCommanderKeySelector = new(
             SubModule.PartySettingsManager.BattleCommanderModifierKey,
             SubModule.PartySettingsManager.BattleCommanderKey,
             true);
 
         ControlPanelKeySelectorHint = new HintViewModel(new("{=PAIQNbMherW}Keybind to open this control panel. If you lock yourself out with a broken key combo, use partyai.open in the console to get back here and fix it."));
-        CommandedPartiesKeySelectorHint = new HintViewModel(new("{=PAIdjKjbD9Y}Keybind to choose which parties to directly command. Press ALT+X (default) to choose nearby parties, then hold ALT (default) to order them around."));
-        CommandPartiesKeySelectorHint = new HintViewModel(new("{=PAIY9zrtsqV}Keybind to command nearby parties. Press ALT+X (default) to choose nearby parties, then hold ALT (default) to order them around."));
         BattleCommanderKeySelectorHint = new HintViewModel(new("{=PAI_BATTLE_COMMANDER_KEY_HINT}Toggle between native AI command and your previous formation control state during battle."));
         LeaderRosterTextHint = new HintViewModel(new TextObject("{=PAIBKfwhLn2}Heroes that we are allowed to create parties for. If blank, all available heroes will be considered."));
         AutoCreateClanPartiesMaxHint = new HintViewModel(new TextObject("{=PAIi4vuS6na}Limits the maximum amount of clan parties that will be auto created."));
@@ -284,19 +274,16 @@ public class PartyAIModOptionsVM : ViewModel
     [DataSourceProperty] public HintViewModel AutoCaravanGoldReserveHint => new(new TextObject("{=PAI_AUTO_CARAVAN_RESERVE_HINT}A caravan is only formed if this much gold remains after paying its creation cost."));
 
     [DataSourceProperty] public PartyAIKeySelectorVM ControlPanelKeySelector { get; private set; }
-    [DataSourceProperty] public PartyAIKeySelectorVM CommandedPartiesKeySelector { get; private set; }
-    [DataSourceProperty] public PartyAIKeySelectorVM CommandPartiesKeySelector { get; private set; }
     [DataSourceProperty] public PartyAIKeySelectorVM BattleCommanderKeySelector { get; private set; }
 
     [DataSourceProperty] public HintViewModel ControlPanelKeySelectorHint { get; private set; }
-    [DataSourceProperty] public HintViewModel CommandedPartiesKeySelectorHint { get; private set; }
-    [DataSourceProperty] public HintViewModel CommandPartiesKeySelectorHint { get; private set; }
     [DataSourceProperty] public HintViewModel BattleCommanderKeySelectorHint { get; private set; }
     [DataSourceProperty] public HintViewModel AutoCreateClanPartiesMaxHint { get; private set; }
 
     [DataSourceProperty] public HintViewModel LeaderRosterTextHint { get; private set; }
 
     [DataSourceProperty] public HintViewModel ChangeHeroRosterHint { get; private set; }
+    [DataSourceProperty] public HintViewModel ChangeHint => new(new TextObject("{=PAIXIv9UgAt}Change"));
 
     [DataSourceProperty] public HintViewModel LeaderRosterHiddenHint { get; private set; }
     [DataSourceProperty] public HintViewModel TroopConversionHeaderHint { get; private set; }
@@ -304,8 +291,6 @@ public class PartyAIModOptionsVM : ViewModel
 
     [DataSourceProperty] public string TroopsConvertedPerDayText => new TextObject("{=PAIuVpJ2Fxq} - Per Day - ").ToString();
     [DataSourceProperty] public string ControlPanelKeySelectorText => new TextObject("{=PAIdNxjNCZ8}Control Panel: ").ToString();
-    [DataSourceProperty] public string CommandedPartiesKeySelectorText => new TextObject("{=PAIMPBJJFE1}Choose Parties: ").ToString();
-    [DataSourceProperty] public string CommandPartiesKeySelectorText => new TextObject("{=PAIYaTRiKbo}Command Parties: ").ToString();
     [DataSourceProperty] public string BattleCommanderKeySelectorText => new TextObject("{=PAI_BATTLE_COMMANDER_KEY}Battle Commander: ").ToString();
 
     [DataSourceProperty] public HintViewModel TroopsConvertedPerDayHint => new(new TextObject("{=PAImiSXBh3N}Amount of troops to convert to a party template per day. This value is per-party and applies to all managed parties, caravans, and garrisons. Helps protect against large spikes in cost from changing templates, and just makes it feel a little less awkward than magically converting 300 troops at once."));
@@ -360,18 +345,24 @@ public class PartyAIModOptionsVM : ViewModel
 
     private void ChangeHeroRoster()
     {
+        if (Clan.PlayerClan is null)
+        {
+            return;
+        }
+
         string title = new TextObject("{=PAIAbEyy75G}Select which heroes to automatically create parties for").ToString();
 
         List<InquiryElement> list = Clan.PlayerClan.Heroes
-                  .Where((Hero h) => !h.IsDisabled && h.IsAlive)
-                  .Union(Clan.PlayerClan.Companions)
-                  .Where(h => h != Hero.MainHero && h.CanLeadParty())
-                  .OrderBy(h => h.Name
-                  .ToString())
-                  .ToList()
-                  .ConvertAll(l =>
-          new InquiryElement(l, l.Name.ToString(), new CharacterImageIdentifier(CharacterCode.CreateFrom(l.CharacterObject)))
-        );
+            .Where((Hero h) => h is not null && !h.IsDisabled && h.IsAlive)
+            .Union(Clan.PlayerClan.Companions.Where(h => h is not null))
+            .Where(h => h != Hero.MainHero && h.CanLeadParty())
+            .OrderBy(h => h.Name?.ToString() ?? string.Empty)
+            .ToList()
+            .ConvertAll(l =>
+                new InquiryElement(
+                    l,
+                    l.Name?.ToString() ?? string.Empty,
+                    new CharacterImageIdentifier(CharacterCode.CreateFrom(l.CharacterObject))));
 
         IsAutoCreatePartyLeaderRosterSelection = true;
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, string.Empty, list, isExitShown: true, 0, list.Count, GameTexts.FindText("str_done").ToString(), GameTexts.FindText("str_cancel").ToString(), ChangeHeroRosterCallback, null));
@@ -379,6 +370,11 @@ public class PartyAIModOptionsVM : ViewModel
 
     private void ChangeHeroRosterCallback(List<InquiryElement> list)
     {
+        if (list is null)
+        {
+            return;
+        }
+
         ChosenPartyLeaders.Clear();
         LeaderRoster.Clear();
 
@@ -386,8 +382,7 @@ public class PartyAIModOptionsVM : ViewModel
         _hiddenLeadersHint = string.Empty;
         foreach (InquiryElement item in list)
         {
-            Hero h = (Hero)item.Identifier;
-            if (h is null)
+            if (item?.Identifier is not Hero h)
             {
                 continue;
             }
@@ -456,9 +451,6 @@ public class PartyAIModOptionsVM : ViewModel
 
         SubModule.PartySettingsManager.ControlPanelModiferKey = ControlPanelKeySelector.ModifierKey;
         SubModule.PartySettingsManager.ControlPanelKey = ControlPanelKeySelector.Key;
-        SubModule.PartySettingsManager.CommandedPartiesModiferKey = CommandedPartiesKeySelector.ModifierKey;
-        SubModule.PartySettingsManager.CommandedPartiesKey = CommandedPartiesKeySelector.Key;
-        SubModule.PartySettingsManager.CommandPartiesKey = CommandPartiesKeySelector.Key;
         SubModule.PartySettingsManager.BattleCommanderModifierKey = BattleCommanderKeySelector.ModifierKey;
         SubModule.PartySettingsManager.BattleCommanderKey = BattleCommanderKeySelector.Key;
 

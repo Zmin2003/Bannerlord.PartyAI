@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using System;
 using System.Linq;
 using TaleWorlds.CampaignSystem.Actions;
@@ -15,7 +15,10 @@ public static class PartyHorseTrading
 
     public static bool TryBuyAndSellHorses(MobileParty mobileParty, Settlement settlement)
     {
-        if (mobileParty?.LeaderHero is null || settlement is null)
+        if (SubModule.PartySettingsManager is null
+            || mobileParty?.Party is null
+            || mobileParty.LeaderHero is null
+            || settlement?.Party is null)
         {
             return false;
         }
@@ -41,14 +44,25 @@ public static class PartyHorseTrading
 
     private static void SellHorses(MobileParty mobileParty, Settlement settlement, int totalAmountToSell)
     {
+        if (mobileParty.ItemRoster is null || mobileParty.Party is null || settlement.Party is null)
+        {
+            return;
+        }
+
         var horses = mobileParty.ItemRoster
             .Where(element => !element.EquipmentElement.IsEmpty && element.Amount > 0 && element.EquipmentElement.Item?.IsMountable == true)
-            .OrderByDescending(element => GetBuyPrice(element, mobileParty, settlement));
+            .OrderByDescending(element => GetBuyPrice(element, mobileParty, settlement))
+            .ToList();
 
         var amountToSell = totalAmountToSell;
         foreach (var horse in horses)
         {
             int count = Math.Min(amountToSell, horse.Amount);
+            if (count <= 0)
+            {
+                continue;
+            }
+
             SellItemsAction.Apply(mobileParty.Party, settlement.Party, horse, count, settlement);
             amountToSell -= count;
 
@@ -61,14 +75,15 @@ public static class PartyHorseTrading
 
     private static void BuyHorses(MobileParty mobileParty, Settlement settlement, PartyAiEntitySettings settings)
     {
-        if (settlement.Party?.ItemRoster is null)
+        if (mobileParty.Party is null || mobileParty.LeaderHero is null || settlement.Party?.ItemRoster is null)
         {
             return;
         }
 
         var horses = settlement.Party.ItemRoster
-            .Where(IsHorseToBuy)
-            .OrderBy(element => GetBuyPrice(element, mobileParty, settlement));
+            .Where(element => element.Amount > 0 && IsHorseToBuy(element))
+            .OrderBy(element => GetBuyPrice(element, mobileParty, settlement))
+            .ToList();
 
         var totalCosts = 0;
         var oldGold = mobileParty.LeaderHero.Gold;
@@ -76,7 +91,12 @@ public static class PartyHorseTrading
 
         foreach (var element in horses)
         {
-            var price = GetBuyPrice(element, mobileParty, settlement); // We've got the buy price already, could cache it
+            var price = GetBuyPrice(element, mobileParty, settlement);
+            if (price <= 0)
+            {
+                continue;
+            }
+
             int amount = element.Amount;
             var projectedPrice = amount * price * 1.05f;
             if (projectedPrice > budget)
@@ -133,7 +153,7 @@ public static class PartyHorseTrading
         var equipment = element.EquipmentElement;
 
         var itemPrice = settlement.IsTown
-            ? settlement.Town.GetItemPrice(equipment, mobileParty)
+            ? settlement.Town?.GetItemPrice(equipment, mobileParty) ?? 0
             : settlement.Village?.GetItemPrice(equipment, mobileParty) ?? 0;
 
         return itemPrice;

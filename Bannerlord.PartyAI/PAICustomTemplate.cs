@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Bannerlord.PartyAI.Domain.Models;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
@@ -9,9 +9,20 @@ namespace Bannerlord.PartyAI;
 
 public class PAICustomTemplate
 {
+    private List<CharacterObject> _troops = new();
+
     [SaveableProperty(1)] public string Name { get; private set; }
     [SaveableProperty(2)] public TroopRoster UpgradeTargets { get; private set; }
-    [SaveableProperty(3)] public List<CharacterObject> Troops { get; internal set; }
+    [SaveableProperty(3)]
+    public List<CharacterObject> Troops
+    {
+        get => _troops;
+        internal set
+        {
+            _troops = value ?? new();
+            _troopCultures?.Clear();
+        }
+    }
     [SaveableProperty(4)] public PartyComposition? RecommendedComposition { get; private set; }
     [SaveableProperty(5)] public string? SourceId { get; private set; }
     public bool IsBuiltIn => SourceId?.StartsWith("builtin:") == true;
@@ -25,7 +36,7 @@ public class PAICustomTemplate
             {
                 foreach (CharacterObject troop in Troops ?? [])
                 {
-                    if (troop is null)
+                    if (troop?.Culture is null)
                     {
                         continue;
                     }
@@ -53,8 +64,20 @@ public class PAICustomTemplate
         Troops = ResolveTroops().ToList();
 
         RecommendedComposition?.ApplyTemplate(this, out _);
+    }
 
-        SubModule.PartySettingsManager.AddPartyTemplate(this);
+    internal void UpdateBuiltIn(
+        string name,
+        TroopRoster upgradeTargets,
+        PartyComposition recommendedComposition,
+        string sourceId)
+    {
+        Name = name;
+        UpgradeTargets = upgradeTargets;
+        RecommendedComposition = new PartyComposition(recommendedComposition);
+        SourceId = sourceId;
+        Troops = ResolveTroops().ToList();
+        RecommendedComposition.ApplyTemplate(this, out _);
     }
 
     internal IEnumerable<CharacterObject> ResolveTroops()

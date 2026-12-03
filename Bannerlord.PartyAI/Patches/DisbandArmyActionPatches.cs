@@ -1,4 +1,4 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using HarmonyLib.PatchBuilder;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
@@ -16,8 +16,11 @@ internal class DisbandArmyActionPatches
 
     private static bool ApplyByUnknownReasonPrefix(Army army)
     {
-        // this prevents disbanding for not having enough AI objectives which can be caused by the orders
-        if (SubModule.PartySettingsManager.HasActiveOrder(army?.LeaderParty?.LeaderHero))
+        Hero? leaderHero = army?.LeaderParty?.LeaderHero;
+        // Prevent disbanding managed parties' armies for lacking vanilla AI objectives while executing a mod order.
+        if (SubModule.PartySettingsManager is not null
+            && SubModule.PartySettingsManager.IsHeroManageable(leaderHero)
+            && SubModule.PartySettingsManager.HasActiveOrder(leaderHero))
         {
             return false;
         }

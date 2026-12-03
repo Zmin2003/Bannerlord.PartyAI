@@ -1,4 +1,4 @@
-﻿using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels.Components;
 using Bannerlord.PartyAI.ViewModels.Dropdowns;
 using System;
@@ -111,18 +111,12 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
     public override void RefreshValues()
     {
         base.RefreshValues();
-        string settlements = string.Empty;
-        foreach (Settlement s in FilteredSettlements)
-        {
-            if (s != FilteredSettlements.First())
-            {
-                settlements += Environment.NewLine;
-            }
-            settlements += s.ToString();
-        }
+        string settlements = string.Join(
+            Environment.NewLine,
+            FilteredSettlements.Where(s => s is not null).Select(s => s.ToString()));
         FilteredSettlementsCountHint = new(new("{=!}" + settlements));
 
-        FilteredSettlementsCount = FilteredSettlements.Count().ToString();
+        FilteredSettlementsCount = FilteredSettlements.Count.ToString();
     }
 
     public void EditFilteredSettlements()
@@ -135,7 +129,10 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
         }
 
         string title = new TextObject("{=PAIr1WS36dp}Settlements to Visit").ToString();
-        List<Settlement> settlements = Settlement.All.Where(s => s.IsTown).OrderBy(s => s.Name.ToString()).ToList();
+        List<Settlement> settlements = Settlement.All
+            .Where(s => s is not null && s.IsTown)
+            .OrderBy(s => s.Name?.ToString() ?? string.Empty)
+            .ToList();
         List<InquiryElement> list = new();
         foreach (Settlement settlement in settlements)
         {
@@ -172,7 +169,7 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
                 // (or the main party); list it without a direction hint.
             }
             hint.SetTextVariable("DIRECTION", direction);
-            list.Add(new InquiryElement(settlement, settlement.Name.ToString(), new BannerImageIdentifier(settlement.MapFaction?.Banner, false), true, hint.ToString()));
+            list.Add(new InquiryElement(settlement, settlement.Name?.ToString() ?? string.Empty, new BannerImageIdentifier(settlement.MapFaction?.Banner, false), true, hint.ToString()));
         }
         IsSelectFilteredSettlements = true;
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, null, list, isExitShown: true, 1, list.Count,
@@ -196,7 +193,7 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
     protected override void ApplyToSettings()
     {
         Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
-        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem.Level;
+        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem?.Level ?? Settings.SettlementAutomation;
         Settings.FilterSettlements = FilterSettlementsToggle.IsSelected;
         Settings.FilteredSettlements = FilteredSettlements.ToList();
     }
