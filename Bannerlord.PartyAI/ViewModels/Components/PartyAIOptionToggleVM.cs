@@ -48,13 +48,17 @@ public class PartyAIOptionToggleVM : ViewModel
         }
         set
         {
-            if (value != _isSelected)
-            {
-                _onChange?.Invoke(value);
-                _isSelected = value;
-                OnPropertyChangedWithValue(value, "IsSelected");
-            }
+            if (value == _isSelected) return;
+            SetSelectedSilently(value);
+            _onChange?.Invoke(value);
         }
+    }
+
+    internal void SetSelectedSilently(bool selected)
+    {
+        if (selected == _isSelected) return;
+        _isSelected = selected;
+        OnPropertyChangedWithValue(selected, nameof(IsSelected));
     }
 
     [DataSourceProperty]

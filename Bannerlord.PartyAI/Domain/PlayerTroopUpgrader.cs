@@ -12,15 +12,13 @@ namespace Bannerlord.PartyAI.Domain;
 
 internal static class PlayerTroopUpgrader
 {
-    internal static int UpgradeReadyTroops()
+    internal static int UpgradeReadyTroops(HashSet<string>? lockedItemIds)
     {
         PartyBase? party = PartyBase.MainParty;
         if (party?.MemberRoster is null || party.ItemRoster is null || Hero.MainHero is null)
         {
             return 0;
         }
-
-        HashSet<string>? lockedItemIds = HeroEquipmentOptimizer.GetLockedItemIds(MobileParty.MainParty);
 
         List<CharacterObject> troops = party.MemberRoster
             .GetTroopRoster()
@@ -98,13 +96,13 @@ internal static class PlayerTroopUpgrader
         for (int index = 0; index < troop.UpgradeTargets.Length; index++)
         {
             CharacterObject target = troop.UpgradeTargets[index];
-            if (target is null)
+            if (target is null || (target.UpgradeRequiresItemFromCategory != null && lockedItemIds is null))
             {
                 continue;
             }
 
             float chance = model.GetUpgradeChanceForTroopUpgrade(party, troop, index);
-            if (chance <= 0f
+            if (!(chance > 0f) || float.IsInfinity(chance)
                 || !model.CanPartyUpgradeTroopToTarget(party, troop, target)
                 || !model.DoesPartyHaveRequiredItemsForUpgrade(party, target)
                 || !model.DoesPartyHaveRequiredPerksForUpgrade(party, troop, target, out PerkObject _))
@@ -114,6 +112,8 @@ internal static class PlayerTroopUpgrader
 
             int xpCost = model.GetXpCostForUpgrade(party, troop, target);
             int goldCost = model.GetGoldCostForUpgrade(party, troop, target).RoundedResultNumber;
+            if (xpCost < 0 || goldCost < 0)
+                continue;
             int count = element.Number - element.WoundedNumber;
             if (xpCost > 0)
             {
@@ -158,9 +158,7 @@ internal static class PlayerTroopUpgrader
     {
         return party.ItemRoster
             .Where(element => element.Amount > 0
-                && !element.EquipmentElement.IsEmpty
-                && !element.EquipmentElement.IsQuestItem
-                && !HeroEquipmentOptimizer.IsItemLocked(element.EquipmentElement, lockedItemIds)
+                && !HeroEquipmentOptimizer.IsProtected(element.EquipmentElement, lockedItemIds)
                 && element.EquipmentElement.Item?.ItemCategory == category)
             .Sum(element => element.Amount);
     }
@@ -173,11 +171,9 @@ internal static class PlayerTroopUpgrader
     {
         foreach (ItemRosterElement element in party.ItemRoster
             .Where(element => element.Amount > 0
-                && !element.EquipmentElement.IsEmpty
-                && !element.EquipmentElement.IsQuestItem
-                && !HeroEquipmentOptimizer.IsItemLocked(element.EquipmentElement, lockedItemIds)
+                && !HeroEquipmentOptimizer.IsProtected(element.EquipmentElement, lockedItemIds)
                 && element.EquipmentElement.Item?.ItemCategory == category)
-            .OrderBy(element => element.EquipmentElement.Item.Value)
+            .OrderBy(element => element.EquipmentElement.ItemValue)
             .ToList())
         {
             int remove = Math.Min(count, element.Amount);

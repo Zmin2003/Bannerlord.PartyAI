@@ -36,6 +36,7 @@ internal class MobilePartyAiPatches
             return;
 
         if (____mobileParty?.LeaderHero == null
+            || !SubModule.PartySettingsManager.IsHeroManageable(____mobileParty.LeaderHero)
             || ____mobileParty.Party == null
             || ____mobileParty.MapFaction == null)
             return;
@@ -45,11 +46,6 @@ internal class MobilePartyAiPatches
             || ____mobileParty.CurrentSettlement != null
             || ____mobileParty.SiegeEvent != null
             || ____mobileParty.MapEvent != null)
-            return;
-
-        // Only kingdom lords and the player clan's parties
-        if (!____mobileParty.MapFaction.IsKingdomFaction &&
-            ____mobileParty.ActualClan != Clan.PlayerClan)
             return;
 
         // We only touch the behaviour if vanilla already picked PatrolAroundPoint

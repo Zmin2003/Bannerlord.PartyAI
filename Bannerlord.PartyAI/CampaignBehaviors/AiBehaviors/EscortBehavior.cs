@@ -30,7 +30,7 @@ public class EscortBehavior : PartyOrderBehaviorBase
         if (!TryNavigateToParty(party, targetParty, AiBehavior.EscortParty, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            settings.ClearOrder();
+            settings.ClearOrder(targetUnavailable: true);
             return;
         }
 

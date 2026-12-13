@@ -3,6 +3,7 @@ using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.Patches;
 using HarmonyLib;
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.CampaignBehaviors;
@@ -20,6 +21,7 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
         "UpgradeReadyTroops");
 
     private readonly PartyAITroopRecruiter _troopRecruiter;
+    private bool _lockWarningShown;
 
     internal SettlementAutomationBehavior(PartyAITroopRecruiter troopRecruiter)
     {
@@ -38,7 +40,7 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
     private void OnSettlementEntered(MobileParty party, Settlement settlement, Hero hero)
     {
-        Hero? leader = party?.LeaderHero ?? hero;
+        Hero? leader = party?.LeaderHero;
         if (SubModule.PartySettingsManager is null
             || party?.Party is null
             || leader is null
@@ -62,10 +64,12 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
         int upgraded = 0;
         int balanced = 0;
         int equipped = 0;
+        HashSet<string>? lockedItems = null;
 
         if (settings.SettlementAutomation >= SettlementAutomationLevel.RecruitAndUpgrade)
         {
-            upgraded = UpgradeReadyTroops(party);
+            lockedItems = ReadLocks(party);
+            upgraded = UpgradeReadyTroops(party, lockedItems);
         }
 
         if (settings.SettlementAutomation == SettlementAutomationLevel.Full)
@@ -75,7 +79,8 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
                 balanced = _troopRecruiter.BalancePartyNow(party, settings);
             }
 
-            equipped = HeroEquipmentOptimizer.OptimizeParty(party);
+            if (settings.ShouldEquipHeroes)
+                equipped = HeroEquipmentOptimizer.OptimizeParty(party, lockedItems);
         }
 
         if (party == MobileParty.MainParty
@@ -117,11 +122,30 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
             settings);
     }
 
-    private static int UpgradeReadyTroops(MobileParty party)
+    private HashSet<string>? ReadLocks(MobileParty party)
+    {
+        if (party != MobileParty.MainParty)
+            return null;
+        if (HeroEquipmentOptimizer.TryGetLockedItemIds(party, out var locks))
+        {
+            _lockWarningShown = false;
+            return locks;
+        }
+
+        if (!_lockWarningShown)
+        {
+            _lockWarningShown = true;
+            var warning = new TextObject("{=PAI_LOCKS_UNAVAILABLE}Inventory locks unavailable. Skipped automatic gear changes and item-based upgrades for your party.");
+            TaleWorlds.Library.InformationManager.DisplayMessage(new(warning.ToString(), TaleWorlds.Library.Colors.Yellow));
+        }
+        return null;
+    }
+
+    private static int UpgradeReadyTroops(MobileParty party, HashSet<string>? lockedItems)
     {
         if (party == MobileParty.MainParty)
         {
-            return PlayerTroopUpgrader.UpgradeReadyTroops();
+            return PlayerTroopUpgrader.UpgradeReadyTroops(lockedItems);
         }
 
         if (UpgradeReadyTroopsMethod is null)
@@ -164,9 +188,9 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
         }
 
         PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leader);
-        if (settings.SettlementAutomation == SettlementAutomationLevel.Full)
+        if (settings.ShouldEquipHeroes)
         {
-            int equipped = HeroEquipmentOptimizer.OptimizeParty(party);
+            int equipped = HeroEquipmentOptimizer.OptimizeParty(party, ReadLocks(party));
             if (party == MobileParty.MainParty && equipped > 0)
             {
                 DisplayAutomationResult(0, 0, 0, equipped);
@@ -176,11 +200,17 @@ internal sealed class SettlementAutomationBehavior : CampaignBehaviorBase
 
     private static void DisplayAutomationResult(int recruited, int upgraded, int balanced, int equipped)
     {
-        TextObject message = new("{=PAI_AUTOMATION_RESULT}Party AI: recruited {RECRUITED}, upgraded {UPGRADED}, balanced {BALANCED}, equipped {EQUIPPED}.");
-        message.SetTextVariable("RECRUITED", recruited);
-        message.SetTextVariable("UPGRADED", upgraded);
-        message.SetTextVariable("BALANCED", balanced);
-        message.SetTextVariable("EQUIPPED", equipped);
-        TaleWorlds.Library.InformationManager.DisplayMessage(new(message.ToString()));
+        var changes = new List<string>();
+        void Add(int count, string label)
+        {
+            if (count > 0)
+                changes.Add(new TextObject(label).SetTextVariable("COUNT", count).ToString());
+        }
+        Add(recruited, "{=PAI_DONE_RECRUIT}Recruited {COUNT}");
+        Add(upgraded, "{=PAI_DONE_UPGRADE}Upgraded {COUNT}");
+        Add(balanced, "{=PAI_DONE_BALANCE}Converted {COUNT}");
+        Add(equipped, "{=PAI_DONE_EQUIP}Gear slots improved: {COUNT}");
+        if (changes.Count > 0)
+            TaleWorlds.Library.InformationManager.DisplayMessage(new(string.Join(" · ", changes)));
     }
 }

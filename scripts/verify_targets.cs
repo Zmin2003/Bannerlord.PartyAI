@@ -1,5 +1,6 @@
 #:package System.Reflection.MetadataLoadContext@9.0.0
 #:property Nullable=enable
+#:property PublishAot=false
 
 using System;
 using System.Collections.Generic;
@@ -74,7 +75,7 @@ var allTypes = blAssemblies
     .SelectMany(a =>
     {
         try { return a.GetTypes(); }
-        catch (ReflectionTypeLoadException ex) { return ex.Types.Where(t => t is not null)!; }
+        catch (ReflectionTypeLoadException ex) { return ex.Types.OfType<Type>(); }
         catch { return Array.Empty<Type>(); }
     })
     .Where(t => t.FullName is not null)

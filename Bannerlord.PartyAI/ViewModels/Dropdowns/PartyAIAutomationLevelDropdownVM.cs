@@ -21,9 +21,13 @@ public sealed class PartyAIAutomationLevelDropdownVM : ViewModel
 
     private SelectorVM<AutomationLevelItemVM> _sortOptions = null!;
 
-    public PartyAIAutomationLevelDropdownVM(SettlementAutomationLevel selected)
+    public PartyAIAutomationLevelDropdownVM(SettlementAutomationLevel selected, Action<SettlementAutomationLevel>? changed = null)
     {
-        SortOptions = new SelectorVM<AutomationLevelItemVM>(-1, static _ => { });
+        SortOptions = new SelectorVM<AutomationLevelItemVM>(-1, selector =>
+        {
+            if (selector.SelectedItem is { } item)
+                changed?.Invoke(item.Level);
+        });
         SortOptions.AddItem(new AutomationLevelItemVM(
             new TextObject("{=PAI_AUTOMATION_OFF}Off"),
             SettlementAutomationLevel.Off));

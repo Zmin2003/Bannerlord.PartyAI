@@ -13,6 +13,11 @@ namespace Bannerlord.PartyAI.Models;
 
 public class PartyAiEntitySettings
 {
+    // Transient backoff for an inaccessible target or a failed recruitment search.
+    // A new fallback or a new session always permits a fresh attempt.
+    private CampaignTime? _fallbackFailure;
+    internal bool FallbackRetryPending => _fallbackFailure?.ElapsedHoursUntilNow < 6f;
+
     // Retired SaveableProperty IDs (never reuse):
     //   2 - native Hero.CanJoinArmy
     //   3 - native Hero.CanDonateTroopsToGarrison
@@ -43,6 +48,9 @@ public class PartyAiEntitySettings
     [SaveableProperty(27)] public float PatrolRadius { get; set; } = 1f;
     [SaveableProperty(28)] public bool RecruitFromEnemySettlements { get; set; } = false;
     [SaveableProperty(29)] public SettlementAutomationLevel SettlementAutomation { get; set; } = SettlementAutomationLevel.Full;
+    // Missing in older saves. False preserves the previous Full Auto behaviour.
+    [SaveableProperty(30)] public bool PreserveHeroEquipment { get; set; }
+    internal bool ShouldEquipHeroes => SettlementAutomation == SettlementAutomationLevel.Full && !PreserveHeroEquipment;
 
     public PartyAiEntitySettings()
     {
@@ -62,10 +70,13 @@ public class PartyAiEntitySettings
     public PartyAiEntitySettings(PartyAiEntitySettings cloneFrom)
     {
         PartyTemplate = cloneFrom.PartyTemplate;
-        Composition = cloneFrom.Composition is not null
-            ? new PartyComposition(cloneFrom.Composition)
-            : new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
+        Composition = new PartyComposition(cloneFrom.Composition);
         CopyOptionsFrom(cloneFrom);
+        if (cloneFrom.FallbackOrder is { Behavior: not PartyAiOrderType.None } fallback)
+        {
+            FallbackOrder = new PartyAiOrder(fallback);
+        }
+        ResetBudgets();
     }
 
     public PartyAiEntitySettings(
@@ -82,72 +93,142 @@ public class PartyAiEntitySettings
         Settlement = settlement;
     }
 
+    // A potential leader may be a passenger in the player's party. Editing their
+    // settings must not detach that party from its army or reset its AI.
+    private MobileParty? LedParty => Hero?.PartyBelongedTo is { } party && party.LeaderHero == Hero
+        ? party : null;
+
     internal void SetOrder(PartyAiOrderType behavior, IMapPoint? target = null)
     {
-        var order = new PartyAiOrder(behavior, target);
-
-        if (Settlement != null)
+        if (Settlement != null || behavior == PartyAiOrderType.None)
         {
             return;
         }
 
-        var party = Hero?.PartyBelongedTo;
-        var army = party?.Army;
-        var armyLeader = army?.LeaderParty?.LeaderHero;
-        if (army is not null
-            && armyLeader != Hero
-            && armyLeader != Hero.MainHero)
+        var party = LedParty;
+        if (party?.Army is { } army && army.LeaderParty != party
+            && army.LeaderParty?.LeaderHero != Hero.MainHero)
         {
-            party!.Army = null;
+            party.Army = null;
         }
 
         NormalizeOrderQueue();
-        if (HasActiveOrder)
+        if (HasActiveOrder && !Order.IsFallback)
         {
             OrderQueue.Insert(0, Order);
         }
-
-        Order = order;
+        Order = new PartyAiOrder(behavior, target);
+        RequestRethink();
     }
 
-    internal void SetFallbackOrder(PartyAiOrderType behavior, IMapPoint? target = null)
+    internal void Enqueue(PartyAiOrder order)
     {
-        var order = new PartyAiOrder(behavior, target);
+        if (order.Behavior == PartyAiOrderType.None || Settlement != null)
+        {
+            return;
+        }
 
+        if (HasActiveOrder && !Order.IsFallback)
+        {
+            OrderQueue.Add(new PartyAiOrder(order));
+        }
+        else
+        {
+            SetOrder(order.Behavior, order.Target);
+        }
+    }
+
+    internal void SetFallbackOrder(PartyAiOrder? order)
+    {
         if (Settlement != null)
         {
             return;
         }
 
-        FallbackOrder = order;
+        _fallbackFailure = null;
+        FallbackOrder = order is { Behavior: not PartyAiOrderType.None } ? new PartyAiOrder(order) : null;
+        if (Order?.IsFallback == true)
+        {
+            ClearOrder();
+        }
+        TryStartFallback();
+    }
+
+    internal void TryStartFallback()
+    {
+        if (HasActiveOrder || FallbackOrder is not { } fallback || FallbackRetryPending
+            || LedParty is not { Army: null, MapEvent: null } party
+            || party == MobileParty.MainParty || party.Party is null
+            || party.GetNumDaysForFoodToLast() <= 3)
+        {
+            return;
+        }
+
+        // Do not re-issue a completed visit, impossible escort or full-party
+        // recruitment every hour. Keep the preference for when it becomes useful.
+        switch (fallback.Behavior)
+        {
+            case PartyAiOrderType.RecruitFromTemplate:
+                if (!AllowRecruitment || party.PartySizeRatio >= 1f) return;
+                break;
+            case PartyAiOrderType.PatrolClanLands:
+                if (party.ActualClan?.Settlements is not { Count: > 0 }) return;
+                break;
+            case PartyAiOrderType.EscortParty:
+                if (fallback.Target is not MobileParty escort || !CanEscort(party, escort)) return;
+                break;
+            case PartyAiOrderType.PatrolAroundPoint:
+            case PartyAiOrderType.VisitSettlement:
+            case PartyAiOrderType.StayInSettlement:
+            case PartyAiOrderType.DefendSettlement:
+                if (fallback.Target is not Settlement settlement
+                    || (fallback.Behavior == PartyAiOrderType.VisitSettlement && party.CurrentSettlement == settlement)
+                    || ((fallback.Behavior is PartyAiOrderType.VisitSettlement or PartyAiOrderType.StayInSettlement) && settlement.IsUnderSiege)
+                    || (party.MapFaction != null && settlement.MapFaction != null
+                        && FactionManager.IsAtWarAgainstFaction(party.MapFaction, settlement.MapFaction))) return;
+                break;
+            default:
+                return;
+        }
+
+        Order = new PartyAiOrder(fallback.Behavior, fallback.Target, isFallback: true);
+        RequestRethink();
+    }
+
+    internal static bool CanEscort(MobileParty? party, MobileParty target)
+        => target != party && target.IsActive && !target.IsGarrison && !target.IsMilitia
+            && (party?.MapFaction == null || target.MapFaction == null
+                || !FactionManager.IsAtWarAgainstFaction(party.MapFaction, target.MapFaction));
+
+    private void RequestRethink()
+    {
+        if (LedParty is { Ai: { } ai } party && party != MobileParty.MainParty && party.MapEvent == null)
+        {
+            ai.SetDoNotMakeNewDecisions(false);
+            ai.RethinkAtNextHourlyTick = true;
+        }
     }
 
     internal void ScrubLegacyOrders()
     {
         NormalizeOrderQueue();
 
-        OrderQueue.RemoveAll(IsLegacyOrInvalidOrder);
-
-        if (Order is not null && IsLegacyOrInvalidOrder(Order))
-        {
-            Order = null;
-            if (OrderQueue.Count > 0)
-            {
-                Order = OrderQueue[0];
-                OrderQueue.RemoveAt(0);
-            }
-
-            Hero?.PartyBelongedTo?.Ai?.SetDoNotMakeNewDecisions(false);
-        }
-
+        OrderQueue.RemoveAll(order => IsLegacyOrInvalidOrder(order) || order.IsFallback);
         if (FallbackOrder is not null && IsLegacyOrInvalidOrder(FallbackOrder))
         {
             FallbackOrder = null;
         }
+
+        if ((Order != null && (IsLegacyOrInvalidOrder(Order)
+                || (Order.IsFallback && (FallbackOrder == null || OrderQueue.Count > 0))))
+            || (Order == null && OrderQueue.Count > 0))
+        {
+            ClearOrder();
+        }
     }
 
     private static bool IsLegacyOrInvalidOrder(PartyAiOrder order)
-        => order.Behavior == PartyAiOrderType.AttackParty
+        => order.Behavior is PartyAiOrderType.AttackParty or PartyAiOrderType.None
             || !Enum.IsDefined(typeof(PartyAiOrderType), order.Behavior)
             || order.AutomationToken > 0;
 
@@ -160,15 +241,19 @@ public class PartyAiEntitySettings
     [MemberNotNullWhen(true, nameof(Order))]
     internal bool HasActiveOrder => Order != null && Order.Behavior != PartyAiOrderType.None;
 
-    internal void ClearOrder()
+    internal void ClearOrder(bool targetUnavailable = false)
     {
         if (Settlement != null)
         {
             return;
         }
 
+        if (targetUnavailable && Order?.IsFallback == true)
+        {
+            _fallbackFailure = CampaignTime.Now;
+        }
         NormalizeOrderQueue();
-        Hero?.PartyBelongedTo?.Ai?.SetDoNotMakeNewDecisions(false);
+        RequestRethink();
 
         Order = null;
 
@@ -197,18 +282,11 @@ public class PartyAiEntitySettings
         AllowSieging = settings.AllowSieging;
         AllowLordPrisoners = settings.AllowLordPrisoners;
         BuyHorses = settings.BuyHorses;
-        Composition = settings.Composition is not null
-            ? new PartyComposition(settings.Composition)
-            : new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
-        BuyHorsesBudget = settings.BuyHorsesBudget;
+        SetHorseBudget(settings.BuyHorsesBudget);
         MaxTroopTier = settings.MaxTroopTier;
         AllowRecruitment = settings.AllowRecruitment;
         FilterSettlements = settings.FilterSettlements;
         FilteredSettlements = settings.FilteredSettlements?.ToList() ?? new();
-        OrderQueue = settings.OrderQueue?
-            .Where(order => order is not null)
-            .Select(order => new PartyAiOrder(order))
-            .ToList() ?? [];
         AutoRecruitment = settings.AutoRecruitment;
         AutoRecruitmentPercentage = settings.AutoRecruitmentPercentage;
         DismissUnwantedTroops = settings.DismissUnwantedTroops;
@@ -216,15 +294,15 @@ public class PartyAiEntitySettings
         PatrolRadius = settings.PatrolRadius;
         RecruitFromEnemySettlements = settings.RecruitFromEnemySettlements;
         SettlementAutomation = settings.SettlementAutomation;
+        PreserveHeroEquipment = settings.PreserveHeroEquipment;
+    }
 
-        if (settings.FallbackOrder is not null)
-        {
-            SetFallbackOrder(
-                settings.FallbackOrder.Behavior,
-                settings.FallbackOrder.Target);
-        }
-
-        ResetBudgets();
+    internal void SetHorseBudget(int amount)
+    {
+        int spent = Math.Max(0, BuyHorsesBudget - BuyHorsesBudgetToday);
+        BuyHorsesBudget = Math.Max(0, amount);
+        // Keep any overspend until tomorrow, even if the user later raises the cap.
+        BuyHorsesBudgetToday = BuyHorsesBudget - spent;
     }
 
     internal void ResetBudgets()
@@ -237,10 +315,10 @@ public class PartyAiEntitySettings
     internal void DeductHorseBudget(int amount) => BuyHorsesBudgetToday -= amount;
     internal void DeductTroopsConvertibleToday(int amount) => TroopsConvertibleToday -= amount;
 
-    internal void SetPartyTemplate(PAICustomTemplate? template)
+    internal void SetPartyTemplate(PAICustomTemplate? template, bool useRecommendedComposition = true)
     {
         PartyTemplate = template;
-        if (template?.RecommendedComposition is not null)
+        if (useRecommendedComposition && template?.RecommendedComposition is not null)
         {
             Composition = new PartyComposition(template.RecommendedComposition);
         }
@@ -266,11 +344,6 @@ public class PartyAiEntitySettings
         }
 
         // Unlock party AI so it will re-evaluate on next hourly tick
-        MobileParty? ownedParty = Hero?.PartyBelongedTo;
-        if (ownedParty?.Ai != null)
-        {
-            ownedParty.Ai.SetDoNotMakeNewDecisions(false);
-            ownedParty.Ai.RethinkAtNextHourlyTick = true;
-        }
+        RequestRethink();
     }
 }

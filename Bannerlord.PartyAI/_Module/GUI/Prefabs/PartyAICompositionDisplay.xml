@@ -20,52 +20,52 @@
 				<!--Infantry-->
 				<Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MarginRight="@Spacing">
 					<Children>
-						<ListPanel DoNotPassEventsToChildren="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
+						<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
 						  <Children>
 							<Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Icon.Width" SuggestedHeight="!Icon.Height" Sprite="General\TroopTypeIcons\icon_troop_type_infantry" Color="#BE945BFF" />
-							<TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" VerticalAlignment="Bottom" Brush="!Text.Brush" Text="@InfantryCount" />
-							<HintWidget DataSource="{InfantryHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+							<TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" VerticalAlignment="Bottom" Brush="!Text.Brush" Text="@InfantryCount" />
 						  </Children>
 						</ListPanel>
+						<HintWidget DataSource="{InfantryHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 					</Children>
 				</Widget>
 
 				<!--Ranged-->
 				<Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MarginRight="@Spacing">
 					<Children>
-						<ListPanel DoNotPassEventsToChildren="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
+						<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
 						  <Children>
 							<Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Icon.Width" SuggestedHeight="!Icon.Height" Sprite="General\TroopTypeIcons\icon_troop_type_bow" Color="#BE945BFF" />
-							<TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@RangedCount" />
-							<HintWidget DataSource="{RangedHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+							<TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@RangedCount" />
 						  </Children>
 						</ListPanel>
+						<HintWidget DataSource="{RangedHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 					</Children>
 				</Widget>
 
 				<!--Cavalry-->
 				<Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MarginRight="@Spacing">
 					<Children>
-						<ListPanel DoNotPassEventsToChildren="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
+						<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
 						  <Children>
 							<Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Icon.Width" SuggestedHeight="!Icon.Height" Sprite="General\TroopTypeIcons\icon_troop_type_cavalry" Color="#BE945BFF" />
-							<TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@CavalryCount" />
-							<HintWidget DataSource="{CavalryHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+							<TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@CavalryCount" />
 						  </Children>
 						</ListPanel>
+						<HintWidget DataSource="{CavalryHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 					</Children>
 				</Widget>
 				
 				<!--Horse Archer-->
 				<Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MarginRight="@Spacing">
 					<Children>
-						<ListPanel DoNotPassEventsToChildren="true" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
+						<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" StackLayout.LayoutMethod="HorizontalLeftToRight">
 						  <Children>
 							<Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Icon.Width" SuggestedHeight="!Icon.Height" Sprite="General\TroopTypeIcons\icon_troop_type_horse_archer" Color="#BE945BFF" />
-							<TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@HorseArcherCount" />
-							<HintWidget DataSource="{HorseArcherHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+							<TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="!Text.Width" SuggestedHeight="!Text.Height" Brush="!Text.Brush" Text="@HorseArcherCount" />
 						  </Children>
 						</ListPanel>
+						<HintWidget DataSource="{HorseArcherHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
 					</Children>
 				</Widget>
 			  </Children>

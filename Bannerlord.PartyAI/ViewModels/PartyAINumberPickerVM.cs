@@ -18,8 +18,7 @@ public class PartyAINumberPickerVM : ViewModel
         Description = description;
         MinValue = min;
         MaxValue = max;
-        _value = value;
-        _originalValue = value;
+        _value = _originalValue = Math.Max(min, Math.Min(max, value));
         _isPercentage = isPercentage;
         _onCloseNumberPicker = callback;
 
@@ -57,11 +56,9 @@ public class PartyAINumberPickerVM : ViewModel
         }
         set
         {
-            if (value != _value)
-            {
-                _value = value;
-            }
-
+            value = Math.Max(MinValue, Math.Min(MaxValue, value));
+            if (value == _value) return;
+            _value = value;
             OnPropertyChanged("Value");
             OnPropertyChanged("Percentage");
         }

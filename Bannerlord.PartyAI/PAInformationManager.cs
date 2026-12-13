@@ -11,7 +11,6 @@ using TaleWorlds.InputSystem;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
-using TaleWorlds.MountAndBlade.View;
 using TaleWorlds.ScreenSystem;
 using TaleWorlds.TwoDimension;
 
@@ -24,6 +23,10 @@ internal class PAInformationManager : GlobalLayer
         private readonly GauntletLayer _layer;
         private readonly List<SpriteCategory> _spriteCategories = new();
         private GauntletMovieIdentifier? _movie;
+        private Action? _confirm;
+        private Action? _cancel;
+        private bool _hadFocus;
+        internal bool IsOpen => _movie != null;
 
 
         internal PAInfoLayer(int order)
@@ -35,8 +38,17 @@ internal class PAInformationManager : GlobalLayer
             ScreenManager.SetSuspendLayer(Layer, isSuspended: true);
         }
 
-        internal GauntletMovieIdentifier LoadMovie(string movie, ViewModel datasource)
-    => _movie = _layer.LoadMovie(movie, datasource);
+        internal void Show(string movie, ViewModel datasource, Action confirm, Action cancel)
+        {
+            _movie = _layer.LoadMovie(movie, datasource);
+            _confirm = confirm;
+            _cancel = cancel;
+            _hadFocus = false;
+            InformationManager.HideTooltip();
+            SetLayerFocus(isFocused: true);
+            GameStateManager.Current.RegisterActiveStateDisableRequest(this);
+            MBCommon.PauseGameEngine();
+        }
 
         internal void LoadSpriteCategories(string[] categories)
         {
@@ -64,20 +76,12 @@ internal class PAInformationManager : GlobalLayer
             }
             _spriteCategories.Clear();
         }
-        internal void RegisterState()
-        {
-            InformationManager.HideTooltip();
-            SetLayerFocus(isFocused: true);
-
-            GameStateManager.Current.RegisterActiveStateDisableRequest(this);
-            MBCommon.PauseGameEngine();
-        }
-
         internal void CloseQuery()
         {
             SetLayerFocus(isFocused: false);
             if (_movie != null)
             {
+                _confirm = _cancel = null;
                 _layer.ReleaseMovie(_movie);
                 _movie = null;
                 UnloadSpriteCategories();
@@ -107,25 +111,31 @@ internal class PAInformationManager : GlobalLayer
         protected override void OnEarlyTick(float dt)
         {
             base.OnEarlyTick(dt);
-            if (_movie != null)
+            // Never steal focus from a number picker, native inquiry or child
+            // dialog. Skip the release frame that returned focus to this layer.
+            if (_movie == null || ScreenManager.FocusedLayer != Layer || InformationManager.IsAnyInquiryActive())
             {
-                if (ScreenManager.FocusedLayer != Layer)
-                {
-                    SetLayerFocus(isFocused: true);
-                }
-                if (_layer.Input.IsHotKeyReleased("Confirm"))
-                {
-                    UISoundsHelper.PlayUISound("event:/ui/panels/next");
-                    CloseQuery();
-                }
-                else if (_layer.Input.IsHotKeyReleased("Exit"))
-                {
-                    UISoundsHelper.PlayUISound("event:/ui/panels/next");
-                    CloseQuery();
-                }
+                _hadFocus = false;
+                return;
+            }
+            if (!_hadFocus)
+            {
+                _hadFocus = true;
+                return;
+            }
+
+            if (_layer.Input.IsHotKeyReleased("Exit"))
+            {
+                _cancel?.Invoke();
+            }
+            else if (_layer.Input.IsHotKeyReleased("Confirm"))
+            {
+                _confirm?.Invoke();
             }
         }
     }
+
+    internal bool HasOpenQuery => _layer1.IsOpen || _layer2.IsOpen || _layer3.IsOpen;
 
     private readonly PAInfoLayer _layer1;
     private readonly PAInfoLayer _layer2;
@@ -140,90 +150,90 @@ internal class PAInformationManager : GlobalLayer
 
     public void ShowPartyCompositionInquiry(PartyAiEntitySettings settings, Action<PartyComposition> callback)
     {
-        if (!CheckContext()) { return; }
-        _layer3.LoadMovie("PartyAICompositionSliders", new PartyAICompositionSlidersVM(settings, (PartyComposition comp) =>
+        if (!CheckContext() || _layer3.IsOpen) { return; }
+        var vm = new PartyAICompositionSlidersVM(settings, (PartyComposition comp) =>
         {
             _layer3.CloseQuery();
             callback?.Invoke(comp);
-        }));
-        _layer3.RegisterState();
+        });
+        _layer3.Show("PartyAICompositionSliders", vm, vm.AcceptEditPartyComposition, vm.CancelEditPartyComposition);
     }
 
     public void ShowNumberPickerInquiry(int initialValue, int minValue, int maxValue, string title, string description, Action<int> callback, bool isPercentage = true)
     {
-        if (!CheckContext()) { return; }
-        _layer3.LoadMovie("PartyAINumberPicker", new PartyAINumberPickerVM(initialValue, minValue, maxValue, title, description, (int value) =>
+        if (!CheckContext() || _layer3.IsOpen) { return; }
+        var vm = new PartyAINumberPickerVM(initialValue, minValue, maxValue, title, description, (int value) =>
         {
             _layer3.CloseQuery();
             callback?.Invoke(value);
-        }, isPercentage));
-        _layer3.RegisterState();
+        }, isPercentage);
+        _layer3.Show("PartyAINumberPicker", vm, vm.Accept, vm.Cancel);
     }
 
     public void ShowModOptionsInquiry(Action callback)
     {
-        if (!CheckContext()) { return; }
-        _layer1.LoadMovie("PartyAIModOptions", new PartyAIModOptionsVM(() =>
+        if (!CheckContext() || _layer1.IsOpen) { return; }
+        var vm = new PartyAIModOptionsVM(() =>
         {
             _layer1.CloseQuery();
             callback?.Invoke();
-        }));
-        _layer1.RegisterState();
+        });
+        _layer1.Show("PartyAIModOptions", vm, vm.AcceptEditModOptions, vm.CancelEditModOptions);
     }
 
     public void ShowPartyOptionsInquiry(PartyAiEntitySettings settings, Action callback)
     {
-        if (!CheckContext()) { return; }
-        _layer2.LoadMovie("PartyAIPartyOptions", new PartyAIPartyOptionsVM(settings, () =>
+        if (!CheckContext() || _layer2.IsOpen) { return; }
+        var vm = new PartyAIPartyOptionsVM(settings, () =>
         {
             _layer2.CloseQuery();
             callback?.Invoke();
-        }));
-        _layer2.RegisterState();
+        });
+        _layer2.Show("PartyAIPartyOptions", vm, vm.AcceptEditPartyOptions, vm.CancelEditPartyOptions);
     }
 
     public void ShowCaravanOptionsInquiry(PartyAiEntitySettings settings, Action callback)
     {
-        if (!CheckContext()) { return; }
-        _layer2.LoadMovie("PartyAICaravanOptions", new PartyAICaravanOptionsVM(settings, () =>
+        if (!CheckContext() || _layer2.IsOpen) { return; }
+        var vm = new PartyAICaravanOptionsVM(settings, () =>
         {
             _layer2.CloseQuery();
             callback?.Invoke();
-        }));
-        _layer2.RegisterState();
+        });
+        _layer2.Show("PartyAICaravanOptions", vm, vm.AcceptEditPartyOptions, vm.CancelEditPartyOptions);
     }
 
     public void ShowGarrisonOptionsInquiry(PartyAiEntitySettings settings, Action callback)
     {
-        if (!CheckContext()) { return; }
-        _layer2.LoadMovie("PartyAIGarrisonOptions", new PartyAIGarrisonOptionsVM(settings, () =>
+        if (!CheckContext() || _layer2.IsOpen) { return; }
+        var vm = new PartyAIGarrisonOptionsVM(settings, () =>
         {
             _layer2.CloseQuery();
             callback?.Invoke();
-        }));
-        _layer2.RegisterState();
+        });
+        _layer2.Show("PartyAIGarrisonOptions", vm, vm.AcceptEditPartyOptions, vm.CancelEditPartyOptions);
     }
 
     public void ShowOrderQueueInquiry(PartyAiEntitySettings settings, Action callback)
     {
-        if (!CheckContext()) { return; }
+        if (!CheckContext() || _layer1.IsOpen) { return; }
         _layer1.LoadSpriteCategories(new[] { "ui_partyscreen" });
-        _layer1.LoadMovie("PartyAIOrderQueue", new PartyAIOrderQueueVM(settings, () =>
+        var vm = new PartyAIOrderQueueVM(settings, () =>
         {
             _layer1.CloseQuery();
             callback?.Invoke();
-        }));
-        _layer1.RegisterState();
+        });
+        _layer1.Show("PartyAIOrderQueue", vm, vm.DoneOrderQueue, vm.DoneOrderQueue);
     }
 
     public void ShowDefaultSettingsInquiry()
     {
-        if (!CheckContext()) { return; }
-        _layer1.LoadMovie("PartyAIDefaultSettings", new PartyAIDefaultSettingsVM(() =>
+        if (!CheckContext() || _layer1.IsOpen) { return; }
+        var vm = new PartyAIDefaultSettingsVM(() =>
         {
             _layer1.CloseQuery();
-        }));
-        _layer1.RegisterState();
+        });
+        _layer1.Show("PartyAIDefaultSettings", vm, vm.AcceptEditDefaultSettings, vm.CancelEditDefaultSettings);
     }
 
     private bool CheckContext()

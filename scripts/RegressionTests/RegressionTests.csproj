@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Mod>../../Bannerlord.PartyAI</Mod>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Mod)/Domain/CompositionPercentages.cs" />
+    <Compile Include="$(Mod)/Domain/CaravanBudget.cs" />
+    <Compile Include="$(Mod)/Domain/HeroEquipmentOptimizer.cs" />
+    <Compile Include="$(Mod)/MissionBehaviors/BattleDecisions.cs" />
+    <Compile Include="$(Mod)/MissionBehaviors/BattleAICommanderBehavior.cs" />
+    <Compile Include="$(Mod)/Domain/Models/PartyComposition.cs" />
+    <Compile Include="$(Mod)/Domain/Models/PartyAiOrder*.cs" />
+    <Compile Include="$(Mod)/Models/PartyAiEntitySettings.cs" />
+    <Compile Include="$(Mod)/Models/SettlementAutomationLevel.cs" />
+    <Compile Include="$(Mod)/ViewModels/Dialogs/CopyPaste.cs" />
+  </ItemGroup>
+</Project>

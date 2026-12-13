@@ -34,7 +34,7 @@ public class PartyAIGarrisonOptionsVM : PartyOptionsVMBase
     [DataSourceProperty] public string TitleText { get; private set; }
     [DataSourceProperty] public PartyAIMaxTroopTierDropdownVM MaxTroopTierDropdown { get; private set; }
     [DataSourceProperty] public string MaxTroopTierText => new TextObject("{=PAIn4UJJg3a}Max Troop Tier").ToString();
-    [DataSourceProperty] public HintViewModel MaxTroopTierHint => new(new TextObject("{=PAIKeTFa2PX}Maximum troop tier to upgrade troops to. If you lower this setting while there are higher tier troops in the party, they will be downgraded."));
+    [DataSourceProperty] public HintViewModel MaxTroopTierHint => new(new TextObject("{=PAIKeTFa2PX}Limits automatic troop upgrades. Existing higher-tier troops may be replaced during conversion."));
 
     protected override void ApplyToSettings()
     {

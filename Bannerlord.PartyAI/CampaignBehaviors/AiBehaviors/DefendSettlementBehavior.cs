@@ -93,7 +93,7 @@ public class DefendSettlementBehavior : PartyOrderBehaviorBase
         if (!TryNavigateToSettlement(party, targetSettlement, AiBehavior.DefendSettlement, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            settings.ClearOrder();
+            settings.ClearOrder(targetUnavailable: true);
         }
     }
 

@@ -1,4 +1,3 @@
-using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -31,9 +30,6 @@ internal class NewPartySetupBehavior : CampaignBehaviorBase
         settings.ClearAllOrders();
         settings.ResetBudgets();
 
-        if (settings.FallbackOrder != null && settings.FallbackOrder.Behavior != PartyAiOrderType.None)
-        {
-            settings.SetOrder(settings.FallbackOrder.Behavior, settings.FallbackOrder.Target);
-        }
+        settings.TryStartFallback();
     }
 }

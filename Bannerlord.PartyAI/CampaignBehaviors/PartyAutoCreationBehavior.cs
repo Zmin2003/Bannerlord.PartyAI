@@ -210,72 +210,44 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
             return;
         }
 
-        (Hero Leader, Settlement Town)? chosen = SelectCaravanCandidate();
-        if (!chosen.HasValue)
+        var model = Campaign.Current.Models.CaravanModel;
+        foreach (var (leader, town) in CaravanCandidates())
         {
+            var template = CaravanBudget.SelectTemplate(town.HasPort, Hero.MainHero.Gold,
+                _autoCreateClanCaravansGoldReserve,
+                naval => model.GetCaravanFormingCost(_autoCreateEliteCaravans, naval),
+                naval => CaravanHelper.GetRandomCaravanTemplate(town.Culture, _autoCreateEliteCaravans, isLand: !naval),
+                out int cost);
+            if (template is null)
+                continue;
+
+            CreateCaravan(leader, town, template, cost);
             return;
         }
+    }
 
-        Hero leader = chosen.Value.Leader;
-        Settlement settlement = chosen.Value.Town;
-        if (settlement.Culture is null)
-        {
-            return;
-        }
-
-        bool naval = false;
-        PartyTemplateObject? template = null;
-        if (settlement.HasPort)
-        {
-            template = CaravanHelper.GetRandomCaravanTemplate(
-                settlement.Culture,
-                _autoCreateEliteCaravans,
-                isLand: false);
-            if (template is not null)
-            {
-                naval = true;
-            }
-        }
-
-        if (template is null)
-        {
-            naval = false;
-            template = CaravanHelper.GetRandomCaravanTemplate(
-                settlement.Culture,
-                _autoCreateEliteCaravans,
-                isLand: true);
-        }
-
-        if (template is null)
-        {
-            return;
-        }
-
-        int cost = Campaign.Current.Models.CaravanModel.GetCaravanFormingCost(
-            _autoCreateEliteCaravans,
-            naval);
-        if (Hero.MainHero.Gold - cost < _autoCreateClanCaravansGoldReserve)
-        {
-            return;
-        }
-
-        if (leader.PartyBelongedTo is null && leader.CurrentSettlement is not null)
-        {
+    private void CreateCaravan(Hero leader, Settlement settlement, PartyTemplateObject template, int cost)
+    {
+        bool hadSettings = SubModule.PartySettingsManager?.HasCaravanSettings(leader) == true;
+        bool wasInTown = leader.PartyBelongedTo is null && leader.CurrentSettlement == settlement;
+        if (wasInTown)
             LeaveSettlementAction.ApplyForCharacterOnly(leader);
-        }
 
-        MobileParty? caravanParty = CaravanPartyComponent.CreateCaravanParty(
-            Hero.MainHero,
-            settlement,
-            template,
-            isInitialSpawn: false,
-            leader,
-            caravanItems: null,
-            _autoCreateEliteCaravans);
-        if (caravanParty is null)
+        MobileParty? caravanParty = null;
+        try
         {
-            return;
+            caravanParty = CaravanPartyComponent.CreateCaravanParty(
+                Hero.MainHero, settlement, template, isInitialSpawn: false,
+                leader, caravanItems: null, _autoCreateEliteCaravans);
         }
+        finally
+        {
+            if (caravanParty is null && wasInTown && leader.PartyBelongedTo is null
+                && leader.CurrentSettlement is null)
+                EnterSettlementAction.ApplyForCharacterOnly(leader, settlement);
+        }
+        if (caravanParty is null)
+            return;
 
         GiveGoldAction.ApplyForCharacterToSettlement(
             Hero.MainHero,
@@ -287,8 +259,7 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
         {
             SubModule.PartySettingsManager.ManageCaravans = true;
             PartyAiEntitySettings settings = SubModule.PartySettingsManager.Settings(leader);
-            settings.SettlementAutomation = SettlementAutomationLevel.Full;
-            if (settings.PartyTemplate is null)
+            if (!hadSettings && settings.PartyTemplate is null)
             {
                 string cultureTemplateId = BuiltinTemplateCatalog.CultureTemplateId(settlement.Culture.StringId);
                 PAICustomTemplate? cultureTemplate = SubModule.PartySettingsManager.AllTemplates
@@ -301,14 +272,14 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
         }
 
         TextObject message = new(
-            "{=PAI_AUTO_CARAVAN_CREATED}{HERO} formed an automatically managed caravan in {SETTLEMENT} for {COST}{GOLD_ICON}.");
+            "{=PAI_AUTO_CARAVAN_CREATED}{HERO} formed an automatically managed caravan in {SETTLEMENT} for {COST} denars.");
         message.SetTextVariable("HERO", leader.Name);
         message.SetTextVariable("SETTLEMENT", settlement.Name);
         message.SetTextVariable("COST", cost);
         InformationManager.DisplayMessage(new InformationMessage(message.ToString(), Colors.Gray));
     }
 
-    private (Hero Leader, Settlement Town)? SelectCaravanCandidate()
+    private IEnumerable<(Hero Leader, Settlement Town)> CaravanCandidates()
     {
         List<(Hero Leader, Settlement Town)> candidates = new();
         HashSet<Hero> seen = new();
@@ -316,14 +287,14 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
 
         // Source 1: Eligible non-role companions/heroes inside MainParty when MainParty is in a safe town.
         if (mainParty?.MemberRoster is not null
-            && mainParty.MapEvent is null
+            && mainParty.MapEvent is null && !mainParty.IsCurrentlyAtSea
             && mainParty.CurrentSettlement is Settlement mainTown
             && IsSafeCaravanTown(mainTown))
         {
             foreach (var element in mainParty.MemberRoster.GetTroopRoster())
             {
                 Hero? hero = element.Character?.HeroObject;
-                if (hero is not null
+                if (hero is not null && hero.PartyBelongedTo == mainParty
                     && seen.Add(hero)
                     && IsEligibleCaravanLeader(hero, mainParty)
                     && !IsReservedForWarParty(hero))
@@ -350,15 +321,9 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
             candidates.Add((hero, idleTown));
         }
 
-        if (candidates.Count == 0)
-        {
-            return null;
-        }
-
         return candidates
             .OrderByDescending(candidate => CaravanLeaderScore(candidate.Leader))
-            .ThenByDescending(candidate => candidate.Town.Town?.Prosperity ?? 0f)
-            .First();
+            .ThenByDescending(candidate => candidate.Town.Town?.Prosperity ?? 0f);
     }
 
     private bool IsReservedForWarParty(Hero hero)
@@ -387,7 +352,7 @@ public class PartyAutoCreationBehavior : CampaignBehaviorBase
             || !hero.IsAlive
             || !hero.IsActive
             || hero == Hero.MainHero
-            || hero.Clan != Clan.PlayerClan
+            || (hero.Clan != Clan.PlayerClan && hero.CompanionOf != Clan.PlayerClan)
             || hero.GovernorOf is not null
             || hero.IsPrisoner
             || hero.IsDisabled

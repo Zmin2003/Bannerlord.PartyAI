@@ -11,10 +11,15 @@ public class PartyAiOrder
     // automated orders loaded from legacy saves.
     [SaveableProperty(3)] public int AutomationToken { get; private set; }
 
+    // A running fallback is disposable. It must never sit in front of a manual order.
+    [SaveableProperty(4)] public bool IsFallback { get; private set; }
+
     public PartyAiOrder(
         PartyAiOrderType behavior,
-        IMapPoint? target = null)
+        IMapPoint? target = null,
+        bool isFallback = false)
     {
+        IsFallback = isFallback;
         Target = target;
         Behavior = behavior;
     }

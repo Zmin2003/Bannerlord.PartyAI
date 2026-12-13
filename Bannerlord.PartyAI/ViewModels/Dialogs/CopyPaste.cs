@@ -1,114 +1,130 @@
 using Bannerlord.PartyAI.Domain.Models;
-using Bannerlord.PartyAI.Mixins;
 using Bannerlord.PartyAI.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
 using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.Dialogs;
 
-internal static class CopyPaste
+// An inquiry's selection belongs to that popup, not to a global "next popup" flag.
+internal sealed class SelectionItem(object value, bool selected = false)
 {
-    private static PartyAiEntitySettings? _source;
+    internal object Value { get; } = value;
+    internal bool Selected { get; } = selected;
+}
 
-    internal static void CopyCallback(PartyAiEntitySettings? source, Action<List<InquiryElement>>? callback)
+internal sealed class CopyPaste
+{
+    private enum Part { Composition, Template, Options, Orders, Fallback }
+
+    private readonly PartyAiEntitySettings _snapshot;
+    private readonly List<PartyAiOrder> _orders = new();
+    private readonly HashSet<Part> _parts;
+    private readonly bool _fromPlayer;
+
+    private CopyPaste(PartyAiEntitySettings source, HashSet<Part> parts)
     {
-        if (source is null || callback is null)
+        _parts = parts;
+        _snapshot = new PartyAiEntitySettings(source);
+        _fromPlayer = source.Hero == Hero.MainHero;
+        if (source.HasActiveOrder && !source.Order.IsFallback)
         {
-            return;
+            _orders.Add(new PartyAiOrder(source.Order));
+            _orders.AddRange(source.OrderQueue.Select(order => new PartyAiOrder(order)));
         }
-
-        _source = source;
-
-        string title = new TextObject("{=PAIEv0gLuYi}Select which settings you would like to copy.").ToString();
-        string description = new TextObject("{=PAIZZEi6e9F}You may select more than one option.").ToString();
-
-        List<InquiryElement> newList = new();
-        string compositionText = new TextObject("{=PAI42PrfM04}Party Composition").ToString();
-        string templateText = new TextObject("{=PAIrkbpwijb}Template").ToString();
-        string orderText = new TextObject("{=PAI6XKZojTt}Order").ToString();
-        string optionsText = new TextObject("{=PAIQnwbXcqc}Options").ToString();
-        TextObject hint = new TextObject("{=!}{HERO}'s {OPTION}")
-            .SetTextVariable(
-                "HERO",
-                _source.Hero?.Name ?? _source.Settlement?.Name ?? TextObject.GetEmpty());
-
-        newList.Add(new InquiryElement(source.Composition, compositionText, null, true, hint.SetTextVariable("OPTION", compositionText).ToString()));
-        newList.Add(new InquiryElement(source.PartyTemplate, templateText, null, true, hint.SetTextVariable("OPTION", templateText).ToString()));
-        if (_source.Settlement == null)
-        {
-            if (!SubModule.PartySettingsManager.IsCaravanManageable(_source.Hero))
-            {
-                newList.Add(new InquiryElement(source.Order ?? new PartyAiOrder(PartyAiOrderType.None), orderText, null, true, hint.SetTextVariable("OPTION", orderText).ToString()));
-            }
-            newList.Add(new InquiryElement(source, optionsText, null, true, hint.SetTextVariable("OPTION", optionsText).ToString()));
-        }
-
-        MultiSelectionQueryPopupVMMixin.AddClanBanners = true;
-        MBInformationManager.ShowMultiSelectionInquiry(
-            new MultiSelectionInquiryData(
-                title,
-                description,
-                newList,
-                isExitShown: true,
-                1,
-                newList.Count,
-                GameTexts.FindText("str_ok").ToString(),
-                GameTexts.FindText("str_cancel").ToString(),
-                callback,
-                null));
     }
 
-    internal static void CopySettings(PartyAiEntitySettings? settings, InquiryElement? source)
+    internal static void Choose(PartyAiEntitySettings source, bool canOrder, Action<CopyPaste> callback)
     {
-        if (settings is null || source is null)
+        var choices = new List<InquiryElement>();
+        void Add(Part part, string label, string hint)
+            => choices.Add(new InquiryElement(new SelectionItem(part), new TextObject(label).ToString(), null,
+                true, new TextObject(hint).ToString()));
+
+        Add(Part.Composition, "{=PAI42PrfM04}Party Composition", "{=PAI_COPY_RATIO}Match troop ratios to the destination template.");
+        Add(Part.Template, "{=PAIrkbpwijb}Template", "{=PAI_COPY_TEMPLATE}Replace the template, keeping compatible ratios. No Template removes the destination template.");
+        Add(Part.Options, "{=PAIQnwbXcqc}Options", "{=PAI_COPY_OPTIONS}Copy shared options only. Orders, templates and ratios are separate.");
+        if (canOrder)
         {
-            return;
+            Add(Part.Orders, "{=PAI_ORDER_QUEUE}Order Queue", "{=PAI_COPY_QUEUE}Replace current and queued orders. An empty queue clears the destination queue.");
+            Add(Part.Fallback, "{=PAI_COPY_FALLBACK}Fallback Order", "{=PAI_COPY_IDLE}Replace the fallback order. None clears it.");
         }
 
-        if (source.Identifier is PartyComposition composition)
-        {
-            settings.Composition = new PartyComposition(composition);
-        }
-
-        if (source.Identifier is PAICustomTemplate template)
-        {
-            settings.SetPartyTemplate(template);
-        }
-
-        if (source.Identifier is PartyAiOrder order)
-        {
-            // Explicitly wipe the target's existing order state
-            settings.ClearAllOrders();
-
-            if (order.Behavior != PartyAiOrderType.None && _source is not null)
+        MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(
+            new TextObject("{=PAIEv0gLuYi}Select which settings you would like to copy.").ToString(),
+            new TextObject("{=PAIZZEi6e9F}Select one or more settings. Orders can only be pasted to eligible AI-led parties.").ToString(),
+            choices, true, 1, choices.Count, GameTexts.FindText("str_ok").ToString(),
+            GameTexts.FindText("str_cancel").ToString(), selected =>
             {
-                // Reconstruct the order state using clones to avoid reference sharing.
-                if (_source.Order is not null)
-                {
-                    settings.SetOrder(_source.Order.Behavior, _source.Order.Target);
-                }
+                if (selected is null) return;
+                var parts = new HashSet<Part>(selected.Select(e => (e?.Identifier as SelectionItem)?.Value).OfType<Part>());
+                if (parts.Count > 0) callback(new CopyPaste(source, parts));
+            }, null));
+    }
 
-                foreach (PartyAiOrder queuedOrder in _source.OrderQueue ?? Enumerable.Empty<PartyAiOrder>())
-                {
-                    if (queuedOrder is not null)
-                    {
-                        settings.OrderQueue.Add(new PartyAiOrder(queuedOrder));
-                    }
-                }
+    internal bool CanPasteTo(PartyAiEntitySettings target, bool canOrder)
+    {
+        if (!_parts.Contains(Part.Orders) && !_parts.Contains(Part.Fallback)) return true;
+        if (!canOrder) return false;
+
+        bool CanUse(PartyAiOrder order) => order.Behavior switch
+        {
+            PartyAiOrderType.EscortParty => order.Target is TaleWorlds.CampaignSystem.Party.MobileParty escort
+                && escort.LeaderHero != target.Hero && escort.IsActive,
+            PartyAiOrderType.BesiegeSettlement => (_parts.Contains(Part.Options) ? _snapshot : target).AllowSieging,
+            PartyAiOrderType.RecruitFromTemplate => (_parts.Contains(Part.Options) ? _snapshot : target).AllowRecruitment,
+            _ => true
+        };
+
+        return (!_parts.Contains(Part.Orders) || _orders.All(CanUse))
+            && (!_parts.Contains(Part.Fallback) || _snapshot.FallbackOrder == null || CanUse(_snapshot.FallbackOrder));
+    }
+
+    internal void Apply(PartyAiEntitySettings target, bool canOrder)
+    {
+        if (!CanPasteTo(target, canOrder)) return;
+
+        if (_parts.Contains(Part.Options))
+        {
+            if (target.Settlement != null)
+            {
+                target.MaxTroopTier = _snapshot.MaxTroopTier;
+            }
+            else if (_fromPlayer || target.Hero == Hero.MainHero)
+            {
+                target.MaxTroopTier = _snapshot.MaxTroopTier;
+                target.SettlementAutomation = _snapshot.SettlementAutomation;
+                target.PreserveHeroEquipment = _snapshot.PreserveHeroEquipment;
+                target.AllowRecruitment = _snapshot.AllowRecruitment;
+                target.RecruitFromEnemySettlements = _snapshot.RecruitFromEnemySettlements;
+            }
+            else
+            {
+                target.CopyOptionsFrom(_snapshot);
             }
         }
 
-        if (source.Identifier is PartyAiEntitySettings sourceSettings)
+        if (_parts.Contains(Part.Template))
         {
-            settings.CopyOptionsFrom(sourceSettings);
+            target.SetPartyTemplate(_snapshot.PartyTemplate, useRecommendedComposition: false);
+        }
+        if (_parts.Contains(Part.Composition))
+        {
+            target.Composition = new PartyComposition(_snapshot.Composition);
+            target.Composition.ApplyTemplate(target.PartyTemplate, out _);
         }
 
-        if (source.Identifier is null)
+        if (_parts.Contains(Part.Orders))
         {
-            settings.SetPartyTemplate(null);
+            target.ClearAllOrders();
+            foreach (var order in _orders) target.Enqueue(order);
+        }
+        if (_parts.Contains(Part.Fallback))
+        {
+            target.SetFallbackOrder(_snapshot.FallbackOrder);
         }
     }
 }

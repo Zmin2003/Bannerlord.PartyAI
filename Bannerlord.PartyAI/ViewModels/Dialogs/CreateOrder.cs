@@ -13,54 +13,61 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.Dialogs;
 
-internal static class CreateOrder
+internal sealed class CreateOrder
 {
-    private static Action _onCreateOrder = null!;
-    private static Hero _hero = null!;
-    private static PartyAiEntitySettings _settings = null!;
-    private static bool _fallback;
+    private readonly Hero _hero;
+    private readonly Action<PartyAiOrder> _onSelected;
 
-    private static readonly string _titleText = new TextObject("{=PAIUq8Q1n8k}Choose which type of order to add").ToString();
-    private static readonly string _landpatrolText = new TextObject("{=PAIaOu88dqT}Patrol an area").ToString();
-    private static readonly string _visitText = new TextObject("{=PAIIL6JG6Na}Visit a settlement").ToString();
-    private static readonly string _escortText = new TextObject("{=PAI1Et6heEa}Escort a party").ToString();
-    private static readonly string _recruitText = new TextObject("{=PAIyzzBSM4P}Recruit").ToString();
-    private static readonly string _recruitHint = new TextObject("{=PAIHJFAtbk8}Order the party leader to only focus on recruiting troops. If they have an assigned troop template, they will only visit settlements that offer those troops. Keep in mind these settlements may be far away.").ToString();
-    private static readonly string _stayInSettlementText = new TextObject("{=PAIOzsG1s1J}Stay in a settlement").ToString();
-    private static readonly string _landpatrolHintText = new TextObject("{=PAIAreaPatrolHint}Patrol an area around the target settlement.").ToString();
-    private static readonly string _visitHintText = new TextObject("{=PAIljAEpAKF}Visit a settlement but don't stay there.").ToString();
-    private static readonly string _escortHintText = new TextObject("{=PAIEI3gTLMP}Escort a party").ToString();
-    private static readonly string _stayInSettlementHintText = new TextObject("{=PAIVeQlQhCC}Stay in the settlement. Will not defend the settlement if it is under siege and the party is outside the walls.").ToString();
-    private static readonly string _besiegeText = new TextObject("{=PAIgXDbzpdD}Besiege a settlement").ToString();
-    private static readonly string _besiegeHintText = new TextObject("{=PAIzxQXNul8}The party or army will besiege the target settlement. The order will be cleared upon capturing the city or by the attacking army being defeated.").ToString();
-    private static readonly string _defendText = new TextObject("{=PAIgNGL6W5j}Defend a settlement").ToString();
-    private static readonly string _defendHintText = new TextObject("{=PAITZmUFJSB}Stay in the garrison of the settlement. The party may make occassional visits to other settlements for food if there is not enough food in the settlement to buy.").ToString();
-
-    public static void Create(PartyAiEntitySettings settings, Action callback, bool fallback = false)
+    private CreateOrder(Hero hero, Action<PartyAiOrder> onSelected)
     {
-        if (settings.Hero is not Hero hero)
+        _hero = hero;
+        _onSelected = onSelected;
+    }
+
+    private readonly string _titleText = new TextObject("{=PAIUq8Q1n8k}Choose which type of order to add").ToString();
+    private readonly string _landpatrolText = new TextObject("{=PAIaOu88dqT}Patrol an area").ToString();
+    private readonly string _visitText = new TextObject("{=PAIIL6JG6Na}Visit a settlement").ToString();
+    private readonly string _escortText = new TextObject("{=PAI1Et6heEa}Escort a party").ToString();
+    private readonly string _recruitText = new TextObject("{=PAIyzzBSM4P}Recruit").ToString();
+    private readonly string _recruitHint = new TextObject("{=PAIHJFAtbk8}Order the party leader to only focus on recruiting troops. If they have an assigned troop template, they will only visit settlements that offer those troops. Keep in mind these settlements may be far away.").ToString();
+    private readonly string _stayInSettlementText = new TextObject("{=PAIOzsG1s1J}Stay in a settlement").ToString();
+    private readonly string _landpatrolHintText = new TextObject("{=PAIAreaPatrolHint}Patrol an area around the target settlement.").ToString();
+    private readonly string _visitHintText = new TextObject("{=PAIljAEpAKF}Visit a settlement but don't stay there.").ToString();
+    private readonly string _escortHintText = new TextObject("{=PAIEI3gTLMP}Escort a party").ToString();
+    private readonly string _stayInSettlementHintText = new TextObject("{=PAIVeQlQhCC}Stay in the settlement. Will not defend the settlement if it is under siege and the party is outside the walls.").ToString();
+    private readonly string _besiegeText = new TextObject("{=PAIgXDbzpdD}Besiege a settlement").ToString();
+    private readonly string _besiegeHintText = new TextObject("{=PAIzxQXNul8}The party or army will besiege the target settlement. The order will be cleared upon capturing the city or by the attacking army being defeated.").ToString();
+    private readonly string _defendText = new TextObject("{=PAIgNGL6W5j}Defend a settlement").ToString();
+    private readonly string _defendHintText = new TextObject("{=PAITZmUFJSB}Defend a town or castle and make supply trips when needed.").ToString();
+
+    internal static void Show(Hero? hero, Action<PartyAiOrder> onSelected, bool allowRecruitment, bool allowSieging, bool fallback = false)
+    {
+        if (hero is null || hero == Hero.MainHero)
         {
             return;
         }
 
-        _hero = hero;
-        _settings = settings;
-        _onCreateOrder = callback;
-        _fallback = fallback;
+        new CreateOrder(hero, onSelected).ChooseType(allowRecruitment, allowSieging, fallback);
+    }
 
+    private void ChooseType(bool allowRecruitment, bool allowSieging, bool fallback)
+    {
         List<InquiryElement> list = new();
 
         list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.PatrolAroundPoint), _landpatrolText, null, true, _landpatrolHintText));
         list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.EscortParty), _escortText, null, true, _escortHintText));
         list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.StayInSettlement), _stayInSettlementText, null, true, _stayInSettlementHintText));
         list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.VisitSettlement), _visitText, null, true, _visitHintText));
-        if (!_fallback)
+        if (!fallback && allowSieging)
         {
             list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.BesiegeSettlement), _besiegeText, null, true, _besiegeHintText));
         }
         list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.DefendSettlement), _defendText, null, true, _defendHintText));
-        list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.RecruitFromTemplate), _recruitText, null, true, _recruitHint));
-        if (_fallback)
+        if (allowRecruitment)
+        {
+            list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.RecruitFromTemplate), _recruitText, null, true, _recruitHint));
+        }
+        if (fallback)
         {
             list.Add(new InquiryElement(new PartyAiOrder(PartyAiOrderType.None), new TextObject("{=koX9okuG}None").ToString(), null, true, string.Empty));
         }
@@ -68,7 +75,7 @@ internal static class CreateOrder
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(_titleText, string.Empty, list, isExitShown: true, 1, 1, GameTexts.FindText("str_next").ToString(), GameTexts.FindText("str_cancel").ToString(), CreateCallback, null, "", true));
     }
 
-    private static void CreateCallback(List<InquiryElement> list)
+    private void CreateCallback(List<InquiryElement> list)
     {
         if (list is null || list.Count == 0)
         {
@@ -118,6 +125,7 @@ internal static class CreateOrder
 
                 var ordered = parties
                     .OfType<MobileParty>()
+                    .Where(p => p.Party != null && PartyAiEntitySettings.CanEscort(hero.IsPartyLeader ? hero.PartyBelongedTo : null, p))
                     .DistinctBy(p => p.Id)
                     .OrderByDescending(s => s.ActualClan?.Equals(hero.Clan))
                     .ThenBy(s => s.Name?.ToString())
@@ -139,10 +147,12 @@ internal static class CreateOrder
             case PartyAiOrderType.VisitSettlement:
             case PartyAiOrderType.StayInSettlement:
             case PartyAiOrderType.DefendSettlement:
-                if (Hero.MainHero?.MapFaction is IFaction friendlyFaction)
+                if (_hero.MapFaction is IFaction friendlyFaction)
                 {
                     List<Settlement> settlements = Settlement.All
-                        .Where(s => s is not null && (s.IsFortification || s.IsVillage) && !FactionManager.IsAtWarAgainstFaction(friendlyFaction, s.MapFaction))
+                        .Where(s => s?.MapFaction != null && (s.IsFortification || (s.IsVillage && order.Behavior != PartyAiOrderType.DefendSettlement))
+                            && (order.Behavior == PartyAiOrderType.DefendSettlement || !s.IsUnderSiege)
+                            && !FactionManager.IsAtWarAgainstFaction(friendlyFaction, s.MapFaction))
                         .ToList();
 
                     foreach (Settlement settlement in settlements
@@ -158,9 +168,11 @@ internal static class CreateOrder
                 break;
             case PartyAiOrderType.PatrolAroundPoint:
                 List<Settlement> patrolSettlements = Settlement.All
-                    .Where(s => s is not null && (s.IsFortification || s.IsVillage))
+                    .Where(s => s?.MapFaction != null && (s.IsFortification || s.IsVillage)
+                        && (_hero.MapFaction == null || !FactionManager.IsAtWarAgainstFaction(_hero.MapFaction, s.MapFaction)))
                     .ToList();
-                newList.Add(new(new PartyAiOrder(PartyAiOrderType.PatrolClanLands), new TextObject("{=PAIb2F6Hyfs}Patrol Clan Territory").ToString(), new BannerImageIdentifier(_hero?.ClanBanner, false)));
+                if (_hero.Clan?.Settlements is { Count: > 0 })
+                    newList.Add(new(new PartyAiOrder(PartyAiOrderType.PatrolClanLands), new TextObject("{=PAIb2F6Hyfs}Patrol Clan Territory").ToString(), new BannerImageIdentifier(_hero?.ClanBanner, false)));
                 foreach (Settlement settlement in patrolSettlements
                     .OrderByDescending(s => s.OwnerClan?.Equals(_hero?.Clan) == true)
                     .ThenByDescending(s => s.IsTown)
@@ -172,10 +184,10 @@ internal static class CreateOrder
                 }
                 break;
             case PartyAiOrderType.BesiegeSettlement:
-                if (Hero.MainHero?.MapFaction is IFaction playerFaction)
+                if (_hero.MapFaction is IFaction playerFaction)
                 {
                     foreach (Settlement settlement in Settlement.All
-                        .Where(s => s is not null && FactionManager.IsAtWarAgainstFaction(s.MapFaction, playerFaction) && s.IsFortification)
+                        .Where(s => s?.MapFaction != null && FactionManager.IsAtWarAgainstFaction(s.MapFaction, playerFaction) && s.IsFortification)
                         .OrderByDescending(s => s.IsTown)
                         .ThenBy(s => s.Name?.ToString() ?? string.Empty))
                     {
@@ -188,10 +200,16 @@ internal static class CreateOrder
                 break;
         }
 
+        if (newList.Count == 0)
+        {
+            TaleWorlds.Library.InformationManager.DisplayMessage(new(new TextObject("{=PAI_NO_TARGETS}No valid targets are available for this order.").ToString()));
+            return;
+        }
+
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, null, newList, isExitShown: true, 1, 1, GameTexts.FindText("str_ok").ToString(), GameTexts.FindText("str_cancel").ToString(), ChooseTargetCallback, null, null, true));
     }
 
-    private static void ChooseTargetCallback(List<InquiryElement> list)
+    private void ChooseTargetCallback(List<InquiryElement> list)
     {
         if (list is null || list.Count == 0)
         {
@@ -203,22 +221,6 @@ internal static class CreateOrder
             return;
         }
 
-        if (_fallback)
-        {
-            _settings.SetFallbackOrder(order.Behavior, order.Target);
-        }
-        else
-        {
-            if (_settings.HasActiveOrder)
-            {
-                _settings.OrderQueue.Add(order);
-            }
-            else
-            {
-                _settings.SetOrder(order.Behavior, order.Target);
-            }
-        }
-
-        _onCreateOrder?.Invoke();
+        _onSelected(order);
     }
 }

@@ -15,8 +15,6 @@ namespace Bannerlord.PartyAI.CampaignBehaviors;
 
 internal class PartyAITroopRecruiter : CampaignBehaviorBase
 {
-    internal const int CaravanTradeCapitalReserve = 5000;
-
     private bool _firingEvent = false;
 
     internal static bool IsTroopConversionAllowedForParty(MobileParty? party)
@@ -345,21 +343,8 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             iteration++)
         {
             PartyComposition composition = Recruitment.GetPartyComposition(party.Party, settings);
-            float occupiedRatio = composition.GetTotal();
-            float minimumDifference = 1f / Math.Max(1, party.Party.PartySizeLimit);
-
-            HashSet<FormationClass> overrepresented = new(
-                new[]
-                {
-                    FormationClass.Infantry,
-                    FormationClass.Ranged,
-                    FormationClass.Cavalry,
-                    FormationClass.HorseArcher
-                }.Where(formation => composition[formation]
-                    - settings.Composition[formation] * occupiedRatio
-                    >= minimumDifference));
-
-            if (overrepresented.Count == 0)
+            var missing = composition.MissingTroops(settings.Composition, party.Party.PartySizeLimit);
+            if (!missing.Values.Any(n => n < 0))
             {
                 return;
             }
@@ -377,7 +362,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                     .Select(target => target.DefaultFormationClass.FallbackClass())
                     .Distinct()
                     .ToList();
-                if (targetClasses.Count != 1 || !overrepresented.Contains(targetClasses[0]))
+                if (targetClasses.Count != 1 || !missing.TryGetValue(targetClasses[0], out int delta) || delta >= 0)
                 {
                     continue;
                 }
@@ -387,10 +372,9 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                     party.LeaderHero,
                     party.MemberRoster,
                     element.Character,
-                    element.Number - element.WoundedNumber,
+                    Math.Min(-delta, element.Number - element.WoundedNumber),
                     false,
-                    settlement: null,
-                    excludedReplacementFormation: targetClasses[0]);
+                    missing: missing);
 
                 if (settings.TroopsConvertibleToday < budgetBefore)
                 {
@@ -413,7 +397,7 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
         int count,
         bool fireEvent,
         Settlement? settlement = null,
-        FormationClass? excludedReplacementFormation = null)
+        Dictionary<FormationClass, int>? missing = null)
     {
         if (SubModule.PartySettingsManager is null)
         {
@@ -462,14 +446,18 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             template = heroSettings.PartyTemplate;
         }
 
-        if (template == null)
+        if (template == null || party.MemberRoster != roster)
         {
             return;
         }
 
         // A deserialized template can hold a null Troops list; treat it
         // as an empty template instead of crashing the exchange.
-        List<CharacterObject> templateTroops = template.Troops ?? new();
+        List<CharacterObject> templateTroops = template.Troops?
+            .Where(t => t != null && !t.IsHero && t != troop && !Recruitment.IsOverMaxTier(t, heroSettings.MaxTroopTier))
+            .ToList() ?? new();
+        if (templateTroops.Count == 0)
+            return;
 
         if (heroSettings.TroopsConvertibleToday <= 0)
         {
@@ -478,63 +466,41 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
 
         bool isCaravan = settlement == null && party.MobileParty?.IsCaravan == true;
 
-        while (count > 0 && heroSettings.TroopsConvertibleToday > 0)
+        while (count > 0 && heroSettings.TroopsConvertibleToday > 0 && templateTroops.Count > 0)
         {
-            PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings, troop);
-            List<CharacterObject> eligible = templateTroops
-                .Where(t => t is not null
-                    && t != troop
-                    && Recruitment.ShouldRecruit(comp, heroSettings, t, party)
-                    && IsEligibleReplacementFormation(
-                        t,
-                        heroSettings,
-                        excludedReplacementFormation)
-                    && ImprovesComposition(t, comp, heroSettings))
-                .ToList();
-
-            CharacterObject? replacement = DetermineReplacement(eligible, troop.Tier, Recruitment.IsEliteTroop(troop));
-
-            if (replacement == null)
+            CharacterObject? replacement;
+            int amount;
+            bool elite = Recruitment.IsEliteTroop(troop);
+            if (missing != null)
             {
-                eligible = templateTroops
-                    .Where(t => t is not null
-                        && t != troop
-                        && Recruitment.ShouldRecruit(comp, heroSettings, t, party, false)
-                        && IsEligibleReplacementFormation(
-                            t,
-                            heroSettings,
-                            excludedReplacementFormation)
-                        && ImprovesComposition(t, comp, heroSettings))
-                    .ToList();
-                replacement = DetermineReplacement(eligible, troop.Tier, Recruitment.IsEliteTroop(troop));
-                replacement ??= DetermineReplacement(eligible, troop.Tier, !Recruitment.IsEliteTroop(troop));
+                // For rebalancing, require a definite destination. Re-evaluate after each batch.
+                var candidates = templateTroops.Where(t => t.Tier >= troop.Tier
+                    && Needed(t, template, missing) > 0).ToList();
+                replacement = DetermineReplacement(candidates, troop.Tier, elite);
+                if (replacement == null)
+                    return;
+                amount = Needed(replacement, template, missing);
             }
-
-            if (replacement == null && !templateTroops.Contains(troop))
+            else
             {
-                List<CharacterObject> alternatives = templateTroops
-                    .Where(t => t is not null
-                        && t != troop
-                        && IsEligibleReplacementFormation(
-                            t,
-                            heroSettings,
-                            excludedReplacementFormation))
-                    .ToList();
-                replacement = DetermineReplacement(alternatives, troop.Tier, Recruitment.IsEliteTroop(troop));
-                replacement ??= DetermineReplacement(alternatives, troop.Tier, !Recruitment.IsEliteTroop(troop));
-            }
+                PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings, troop);
+                var eligible = templateTroops.Where(t => ImprovesComposition(t, comp, heroSettings)).ToList();
+                replacement = DetermineReplacement(eligible.Where(t =>
+                    Recruitment.ShouldRecruit(comp, heroSettings, t, party)).ToList(), troop.Tier, elite);
+                replacement ??= DetermineReplacement(eligible.Where(t =>
+                    Recruitment.ShouldRecruit(comp, heroSettings, t, party, false)).ToList(), troop.Tier, elite);
+                if (replacement == null && (template.Troops?.Contains(troop) != true
+                    || Recruitment.IsOverMaxTier(troop, heroSettings.MaxTroopTier)))
+                    replacement = DetermineReplacement(templateTroops, troop.Tier, elite);
+                if (replacement == null)
+                    return;
 
-            if (replacement == null) { return; }
-
-            IEnumerable<FormationClass> targets = Recruitment.UpgradeTargets(replacement, true, heroSettings.PartyTemplate)
-                .ConvertAll(c => FormationClassExtensions.FallbackClass(c.DefaultFormationClass))
-                .Distinct();
-            int amount = Math.Max(1, targets.Sum(t => (int)Math.Floor((heroSettings.Composition[t] - comp[t]) * party.PartySizeLimit)));
-            amount = Math.Min(amount, heroSettings.TroopsConvertibleToday);
-            if (amount > count)
-            {
-                amount = count;
+                var targets = Recruitment.UpgradeTargets(replacement, true, template)
+                    .Select(c => c.DefaultFormationClass.FallbackClass()).Distinct();
+                amount = Math.Max(1, targets.Sum(t => Math.Max(0,
+                    (int)Math.Floor((heroSettings.Composition[t] - comp[t]) * party.PartySizeLimit))));
             }
+            amount = Math.Min(amount, Math.Min(count, heroSettings.TroopsConvertibleToday));
 
             int costDifference = 0;
             if (settlement == null)
@@ -551,17 +517,30 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                 int replacementCost = wageModel
                     .GetTroopRecruitmentCost(replacement, owner)
                     .RoundedResultNumber;
-                costDifference = replacementCost - troopCost;
+                if (troopCost < 0)
+                    return;
+                if (replacementCost < 0)
+                {
+                    templateTroops.Remove(replacement);
+                    continue;
+                }
+
+                // A conversion is not a sale. Downgrading a caravan guard creates no trade income.
+                costDifference = isCaravan
+                    ? CaravanBudget.ConversionCost(troopCost, replacementCost)
+                    : replacementCost - troopCost;
 
                 if (costDifference > 0)
                 {
                     int availableGold = isCaravan
-                        ? Math.Max(0, party.MobileParty!.PartyTradeGold - CaravanTradeCapitalReserve)
+                        ? CaravanBudget.Spendable(party.MobileParty!.PartyTradeGold)
                         : Math.Max(0, owner.Gold);
                     amount = Math.Min(amount, availableGold / costDifference);
                     if (amount <= 0)
                     {
-                        return;
+                        // Try another eligible stack without charging or using a daily conversion.
+                        templateTroops.Remove(replacement);
+                        continue;
                     }
                 }
             }
@@ -572,47 +551,22 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
             count -= amount;
             heroSettings.DeductTroopsConvertibleToday(amount);
 
-            if (settlement == null && costDifference != 0)
+            if (isCaravan && costDifference > 0)
             {
-                if (isCaravan)
-                {
-                    if (costDifference > 0)
-                    {
-                        GiveGoldAction.ApplyForPartyToCharacter(
-                            party,
-                            null,
-                            costDifference * amount,
-                            disableNotification: true);
-                    }
-                    else
-                    {
-                        GiveGoldAction.ApplyForCharacterToParty(
-                            null,
-                            party,
-                            -costDifference * amount,
-                            disableNotification: true);
-                    }
-                }
-                else
-                {
-                    if (costDifference > 0)
-                    {
-                        GiveGoldAction.ApplyBetweenCharacters(
-                            owner!,
-                            null,
-                            costDifference * amount,
-                            disableNotification: true);
-                    }
-                    else
-                    {
-                        GiveGoldAction.ApplyBetweenCharacters(
-                            null,
-                            owner!,
-                            -costDifference * amount,
-                            disableNotification: true);
-                    }
-                }
+                GiveGoldAction.ApplyForPartyToCharacter(party, null, costDifference * amount, disableNotification: true);
             }
+            else if (owner != null && settlement == null && costDifference > 0)
+            {
+                GiveGoldAction.ApplyBetweenCharacters(owner, null, costDifference * amount, disableNotification: true);
+            }
+            else if (!isCaravan && owner != null && settlement == null && costDifference < 0)
+            {
+                int refund = (int)Math.Min(int.MaxValue - Math.Max(0, owner.Gold), -(long)costDifference * amount);
+                GiveGoldAction.ApplyBetweenCharacters(null, owner, refund, disableNotification: true);
+            }
+
+            if (missing != null)
+                return;
 
             if (fireEvent && owner is not null)
             {
@@ -647,58 +601,25 @@ internal class PartyAITroopRecruiter : CampaignBehaviorBase
                 < settings.Composition[formation] * occupiedRatio);
     }
 
-    private static bool IsEligibleReplacementFormation(
-        CharacterObject candidate,
-        PartyAiEntitySettings settings,
-        FormationClass? excludedFormation)
+    private static int Needed(CharacterObject troop, PAICustomTemplate template,
+        Dictionary<FormationClass, int> missing)
     {
-        if (!excludedFormation.HasValue)
-        {
-            return true;
-        }
-
-        List<FormationClass> targetClasses = Recruitment
-            .UpgradeTargets(candidate, true, settings.PartyTemplate)
-            .Select(target => target.DefaultFormationClass.FallbackClass())
-            .Distinct()
-            .ToList();
-
-        return targetClasses.Count > 0
-            && !targetClasses.Contains(excludedFormation.Value);
+        var targets = Recruitment.UpgradeTargets(troop, true, template)
+            .Select(t => t.DefaultFormationClass.FallbackClass()).Distinct().Take(2).ToArray();
+        return targets.Length == 1 && missing.TryGetValue(targets[0], out int count) ? count : 0;
     }
 
-    private CharacterObject? DetermineReplacement(List<CharacterObject> templateCharacters, int troopTier, bool useElite)
+    private static CharacterObject? DetermineReplacement(List<CharacterObject> candidates, int tier, bool elite)
     {
-        CharacterObject? replacement = null;
-        foreach (bool elite in new bool[] { useElite, !useElite })
-        {
-            if (replacement != null)
-            {
-                break;
-            }
+        if (candidates.Count == 0)
+            return null;
 
-            int tier = troopTier;
-            replacement = Extensions.GetRandomElement(templateCharacters
-                .Where(t => t is not null && t.Tier == tier && Recruitment.IsEliteTroop(t) == elite)
-                .ToList());
-
-            for (int i = 1; replacement == null; i++)
-            {
-                replacement ??= Extensions.GetRandomElement(templateCharacters
-                    .Where(t => t is not null && t.Tier == tier - i && Recruitment.IsEliteTroop(t) == elite)
-                    .ToList());
-
-                replacement ??= Extensions.GetRandomElement(templateCharacters
-                    .Where(t => t is not null && t.Tier == tier + i && Recruitment.IsEliteTroop(t) == elite)
-                    .ToList());
-
-                if (tier - i <= 0 && tier + i > (Campaign.Current?.Models?.CharacterStatsModel?.MaxCharacterTier ?? 6))
-                {
-                    break;
-                }
-            }
-        }
-
-        return replacement;
+        // Keep the original preference for matching lineage, then nearest tier (lower on ties).
+        var best = candidates.GroupBy(t => (Mismatch: Recruitment.IsEliteTroop(t) != elite, t.Tier))
+            .OrderBy(g => g.Key.Mismatch)
+            .ThenBy(g => Math.Abs(g.Key.Tier - tier))
+            .ThenBy(g => g.Key.Tier)
+            .First();
+        return Extensions.GetRandomElement(best.ToList());
     }
 }

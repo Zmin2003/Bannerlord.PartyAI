@@ -21,7 +21,8 @@ internal class CaravansCampaignBehaviorPatches
     private static void GetTradeScoreForTownPostfix(ref float __result, MobileParty caravanParty, Town town, CampaignTime lastHomeVisitTimeOfCaravan, float caravanFullness, bool distanceCut)
     {
         if (SubModule.PartySettingsManager is null
-            || caravanParty?.LeaderHero is not Hero leader
+            || caravanParty?.IsCaravan != true || caravanParty.LeaderHero is not Hero leader
+            || leader.PartyBelongedTo != caravanParty
             || town?.Settlement is not Settlement settlement
             || !SubModule.PartySettingsManager.IsCaravanManageable(leader))
         {
@@ -50,23 +51,25 @@ internal class CaravansCampaignBehaviorPatches
 
         // Only enforce the whitelist if at least one OTHER filtered town is currently safe;
         // otherwise let the caravan route to safe towns instead of stalling in its current town.
-        bool hasSafeFilteredTown = settings.FilteredSettlements.Any(candidate =>
-            candidate is not null
-            && candidate.IsTown
-            && candidate != caravanParty.CurrentSettlement
-            && !IsUnsafeForCaravan(caravanParty, candidate));
-
-        if (hasSafeFilteredTown)
+        if (HasSafeAlternative(caravanParty, settings))
         {
             __result = -1f;
         }
     }
 
-    private static bool IsUnsafeForCaravan(MobileParty caravanParty, Settlement settlement)
+    internal static bool HasSafeAlternative(MobileParty caravanParty, PartyAiEntitySettings settings)
+        => settings.FilteredSettlements?.Any(candidate =>
+            candidate?.IsTown == true && candidate != caravanParty.CurrentSettlement
+            && caravanParty.NavigationCapability != MobileParty.NavigationType.None
+            && (caravanParty.HasLandNavigationCapability
+                || (caravanParty.HasNavalNavigationCapability && candidate.HasPort))
+            && !IsUnsafeForCaravan(caravanParty, candidate)) == true;
+
+    internal static bool IsUnsafeForCaravan(MobileParty? caravanParty, Settlement settlement)
     {
+        var faction = caravanParty?.MapFaction ?? Hero.MainHero?.MapFaction;
         return settlement.IsUnderSiege
-            || (caravanParty.MapFaction is not null
-                && settlement.MapFaction is not null
-                && FactionManager.IsAtWarAgainstFaction(caravanParty.MapFaction, settlement.MapFaction));
+            || (faction != null && settlement.MapFaction != null
+                && FactionManager.IsAtWarAgainstFaction(faction, settlement.MapFaction));
     }
 }

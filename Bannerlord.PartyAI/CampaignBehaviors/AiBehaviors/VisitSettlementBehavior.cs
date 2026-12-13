@@ -44,7 +44,7 @@ public class VisitSettlementBehavior : PartyOrderBehaviorBase
         if (!TryNavigateToSettlement(party, targetSettlement, AiBehavior.GoToSettlement, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            settings.ClearOrder();
+            settings.ClearOrder(targetUnavailable: true);
             return;
         }
 

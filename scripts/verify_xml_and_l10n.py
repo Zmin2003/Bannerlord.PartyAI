@@ -57,6 +57,47 @@ def parse_l10n_xml(path: pathlib.Path, errors: list[str]) -> dict[str, str]:
     return result
 
 
+def verify_panel_bindings(errors: list[str]) -> int:
+    """Check mod-owned bindings in each prefab and its row/base VMs."""
+    vm_source = {p.stem: p.read_text(encoding="utf-8-sig") for p in (MOD_DIR / "ViewModels").rglob("*.cs")}
+    extra_vms = {
+        "PartyAIControlsMenu": [name for name in vm_source if name.startswith("PartyAIControlsMenu")] + ["PartyAIOptionToggleVM"],
+        "PartyAIOrderQueue": ["PartyAIOrderItemVM"],
+        "PartyAIDropdown": [name for name in vm_source if name.endswith("DropdownVM")],
+    }
+    # These fields and hover commands belong to the game's selector/image/hint VMs.
+    native_fields = {"AdditionalArgs", "Id", "ImageTypeCode", "TextureProviderName",
+                     "CanBeSelected", "ItemList", "SelectedIndex", "StringItem", "Hint"}
+    count = 0
+    for path in sorted((MODULE_DIR / "GUI" / "Prefabs").glob("*.xml")):
+        try:
+            root = ET.parse(path)
+        except ET.ParseError:
+            continue  # Already reported by the XML pass.
+        names = [path.stem + "VM", *extra_vms.get(path.stem, [])]
+        if path.stem in {"PartyAIPartyOptions", "PartyAICaravanOptions", "PartyAIGarrisonOptions"}:
+            names.append("PartyOptionsVMBase")
+        source = "\n".join(vm_source.get(name, "") for name in names)
+        fields = set(re.findall(r"\[DataSourceProperty\]\s*public\s+(?:(?:virtual|override)\s+)?[\w<>?]+\s+(\w+)", source))
+        methods = set(re.findall(r"public\s+(?:(?:virtual|override)\s+)?void\s+(\w+)\(\)", source))
+        for node in root.iter():
+            for attribute, value in node.attrib.items():
+                if attribute.startswith("Command.") or attribute == "Parameter.DoneButtonAction":
+                    if value in {"ExecuteBeginHint", "ExecuteEndHint"}:
+                        continue
+                    if value not in methods:
+                        errors.append(f"{path.name}: no public command {value}()")
+                    count += 1
+                elif value.startswith("@") or (attribute.endswith("DataSource") and value.startswith("{")):
+                    field = value.strip("@{}").split("\\")[-1]
+                    if field in native_fields:
+                        continue
+                    if field not in fields:
+                        errors.append(f"{path.name}: unknown data source {field}")
+                    count += 1
+    return count
+
+
 def main() -> int:
     errors: list[str] = []
 
@@ -87,6 +128,13 @@ def main() -> int:
         errors.append(f"Keys in EN missing from CNs ({len(only_en)}): {', '.join(only_en[:20])}")
     if only_cn:
         errors.append(f"Keys in CNs missing from EN ({len(only_cn)}): {', '.join(only_cn[:20])}")
+
+    variables = re.compile(r"\{[A-Z][A-Z_0-9]*\}")
+    for key in sorted(en_keys.keys() & cn_keys.keys()):
+        if sorted(variables.findall(en_keys[key])) != sorted(variables.findall(cn_keys[key])):
+            errors.append(f"Localization placeholders differ for {key}")
+
+    bindings = verify_panel_bindings(errors)
 
     # 4. Scan all C# source files for {=ID} tokens and banned patterns
     token_re = re.compile(r"\{=([A-Za-z0-9_]+)\}")
@@ -145,7 +193,7 @@ def main() -> int:
 
     print(
         f"XML / Localization / Scope verification PASSED "
-        f"({len(xml_files)} XML files, {len(en_keys)} EN/CNs keys, {len(used_tokens)} referenced tokens)."
+        f"({len(xml_files)} XML files, {bindings} UI bindings, {len(en_keys)} EN/CNs keys, {len(used_tokens)} referenced tokens)."
     )
     return 0
 

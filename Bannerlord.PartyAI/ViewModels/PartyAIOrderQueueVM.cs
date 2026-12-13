@@ -54,10 +54,15 @@ public class PartyAIOrderQueueVM : ViewModel
     [DataSourceProperty] public string AddOrderText => new TextObject("{=PAI9PHY91SP}Add Order").ToString();
     [DataSourceProperty] public string ClearQueueText => new TextObject("{=PAIl7GEAaaD}Clear Queue").ToString();
 
+    [DataSourceProperty] public bool CanClearQueue => _settings.HasActiveOrder && !_settings.Order.IsFallback;
+    [DataSourceProperty] public string FallbackText => _settings.FallbackOrder is { Behavior: not PartyAiOrderType.None } fallback
+        ? new TextObject("{=PAI_FALLBACK_LINE}When idle • {ORDER}").SetTextVariable("ORDER", OrderVerbalizer.GetCommandText(fallback)).ToString()
+        : string.Empty;
+
     private void RefreshOrderQueue()
     {
         OrderList.Clear();
-        if (_settings.HasActiveOrder)
+        if (CanClearQueue && _settings.Order != null)
         {
             OrderList.Add(new(_settings.Order, _settings, RefreshOrderQueue));
             foreach (PartyAiOrder order in _settings.OrderQueue)
@@ -69,15 +74,21 @@ public class PartyAIOrderQueueVM : ViewModel
         {
             OrderList.Add(new(new(PartyAiOrderType.None), _settings, RefreshOrderQueue));
         }
-        OnPropertyChanged("OrderList");
+        OnPropertyChanged(nameof(CanClearQueue));
+        OnPropertyChanged(nameof(OrderList));
     }
 
-    public void AddOrder() => CreateOrder.Create(_settings, RefreshOrderQueue);
+    public void AddOrder() => CreateOrder.Show(_settings.Hero, order =>
+    {
+        _settings.Enqueue(order);
+        RefreshOrderQueue();
+    }, _settings.AllowRecruitment, _settings.AllowSieging);
 
     public void ClearQueue()
     {
-        string title = new TextObject("{=PAIv8ekJ4gs}Are you sure?").ToString();
-        InformationManager.ShowInquiry(new(title, string.Empty, true, true, GameTexts.FindText("str_yes").ToString(), GameTexts.FindText("str_cancel").ToString(), () =>
+        if (!CanClearQueue) return;
+        string title = new TextObject("{=PAI_CLEAR_CONFIRM}Clear the current order and all queued orders?").ToString();
+        InformationManager.ShowInquiry(new(title, FallbackText, true, true, GameTexts.FindText("str_yes").ToString(), GameTexts.FindText("str_cancel").ToString(), () =>
         {
             _settings.ClearAllOrders();
             RefreshOrderQueue();

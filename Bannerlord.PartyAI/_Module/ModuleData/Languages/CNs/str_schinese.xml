@@ -39,17 +39,17 @@
     <string id="PAIhmt3dhI6" text="领主部队"/>
     <string id="PAIlflf9B0n" text="允许领主部队转换兵种。管理领主部队构成已不再依赖此选项；请使用招募命令确保部队招募你需要的兵种。"/>
     <string id="PAIIraDmoi5" text="商队"/>
-    <string id="PAIr7ucbc6X" text="允许商队转换兵种。目前必须启用此项才能管理商队的兵种构成。"/>
+    <string id="PAIr7ucbc6X" text="允许商队使用超出预留本金的贸易资金，按模板转换护卫兵种。"/>
     <string id="PAIxcNer6Hm" text="驻军"/>
     <string id="PAIc99C3VmP" text="允许驻军转换兵种。目前必须启用此项才能管理驻军的兵种构成。"/>
     <string id="PAIFQeuWjXA" text="家族驻军"/>
     <string id="PAI68ZMWYZS" text="商队"/>
-    <string id="PAIlZXTnEd8" text="管理家族商队。商队设置与普通部队设置分别保存，因此同一英雄可同时拥有两套设置。要正确管理商队兵员，必须启用商队兵种转换。"/>
+    <string id="PAIlZXTnEd8" text="单独管理商队模板和贸易路线。自动组建商队期间，此项保持开启。"/>
     <string id="PAIeJ3goSqx" text="王国部队"/>
     <string id="PAI8l5Lt9g3" text="如果你是王国统治者，则管理整个王国的部队，而不只是家族部队。"/>
     <string id="PAIGJEcA4MB" text="王国驻军"/>
     <string id="PAI9BPfqnUx" text="主动巡逻"/>
-    <string id="PAIFxvrVYlD" text="启用后，所有 AI 巡逻队都会主动攻击进入范围且能够追上的目标。此项会让“巡逻某地周边”的 AI 行为主动搜寻目标，而不是漫无目的地移动。该效果会应用于所有相关部队，建议等到附庸或王国阶段、地图上强盗较多时再启用。"/>
+    <string id="PAIFxvrVYlD" text="受管理的领主部队巡逻时，会主动追击附近能够追上的敌军。"/>
     <string id="PAIsUcGJNnV" text="自动创建家族部队"/>
     <string id="PAIurMNhxmp" text="自动为可用英雄创建家族部队。位于玩家部队中的英雄不会被选中。"/>
     <string id="PAIQNbMherW" text="打开此控制面板的快捷键。如果按键组合失效导致无法打开，可在控制台输入 partyai.open 返回此处修改。"/>
@@ -78,7 +78,6 @@
     <string id="PAIY2tmN6Vq" text="将一支部队的设置复制到另一支。勾选部队旁的复选框，然后按 CTRL+C 或点击此按钮。"/>
     <string id="PAIlmndQPWI" text="将已复制的设置粘贴到其他部队。复制后，勾选所有目标部队，再按 CTRL+V 或点击此按钮。"/>
     <string id="PAImg9cMpVB" text="取消复制/粘贴操作"/>
-    <string id="PAIQlzQNwtn" text="全选"/>
     <string id="PAIe2AmH8ga" text="部队 AI 控制"/>
     <string id="PAIVTBDYD5s" text="创建模板"/>
     <string id="PAR1D0VvXKZ" text="删除模板"/>
@@ -94,19 +93,13 @@
     <string id="PAIC76hjKpD" text="编辑 {HERO} 部队的商队选项"/>
     <string id="PAI2mEbIPHQ" text="编辑商队选项"/>
     <string id="PAI7L3x9T3p" text="筛选贸易定居点"/>
-    <string id="PAIRrqrDxYm" text="商队只会前往此列表中的定居点。"/>
+    <string id="PAIRrqrDxYm" text="优先选择名单中的城镇。若名单内没有其他安全城镇，可临时前往其他安全城镇。清空名单会关闭筛选。"/>
     <string id="PAIjkqd24XT" text=" - 已选择："/>
     <string id="PAIn4UJJg3a" text="最高兵种等级"/>
-    <string id="PAIKeTFa2PX" text="士兵可升级到的最高等级。若降低此设置，部队中超出等级的士兵会被降级。"/>
+    <string id="PAIKeTFa2PX" text="限制自动升级的最高兵阶。开启兵种转换时，超过上限的士兵可能被替换。"/>
     <string id="PAIr1WS36dp" text="可前往的定居点"/>
-    <string id="PAImajjVs8d" text="北方"/>
-    <string id="PAISzVDwcWu" text="南方"/>
-    <string id="PAIHQQPyo2M" text="东方"/>
-    <string id="PAIWGp1Ti1N" text="西方"/>
-    <string id="PAI7v81Hher" text="目前位于你的{DIRECTION}。"/>
     <string id="PAI5VM6usUh" text="编辑 {SETTLEMENT} 的驻军选项"/>
     <string id="PAIy61wxVLV" text="编辑驻军选项"/>
-    <string id="PAITKllkp3Y" text="（相对于部队人数上限）"/>
     <string id="PAIANrHs1Zb" text="编辑 {HERO} 部队的选项"/>
     <string id="PAIgiGgAlAm" text="编辑部队选项"/>
     <string id="PAIJB8EuhJN" text="允许围城"/>
@@ -114,19 +107,17 @@
     <string id="PAIv3zQDvLn" text="允许俘虏领主"/>
     <string id="PAIgE8T3Qxh" text="允许此部队在战后俘虏敌方领主。关闭后，部队会释放俘获的领主。"/>
     <string id="PAIBMzCXm1l" text="允许招募士兵"/>
-    <string id="PAIhSoz6d1X" text="允许此部队招募士兵。若关闭此项，你必须手动补充兵员，否则 AI 可能作出很不合理的行为。"/>
+    <string id="PAIhSoz6d1X" text="允许自动招募。关闭后需要手动补充兵员。"/>
     <string id="PAIWXzJxqgi" text="购买马匹"/>
     <string id="PAIK3xNilPb" text="购买足够的马匹供步行士兵使用，以提高地图移动速度。将预算设为 0 仍可阻止部队不必要地出售马匹。请注意，部分马匹（如原版的驮马）不计入速度加成；只有游戏本身或当前大型模组认可的马匹才会被本功能视为提供速度加成。"/>
-    <string id="PAIpTraw5lq" text="低于此比例时招募："/>
-    <string id="PAIMah8wd6z" text="当部队人数低于上限的指定百分比时，自动添加招募命令。仅当命令队列中没有现有招募命令时才会添加。"/>
+    <string id="PAIpTraw5lq" text="低于此兵力比例时招募"/>
+    <string id="PAIMah8wd6z" text="兵力低于编制上限的该比例时，优先招募再恢复原命令。队列已有招募命令时不会重复添加。"/>
     <string id="PAIcyDMxg8t" text="每日买马预算。"/>
     <string id="PAIqGqAFj9G" text="后备命令："/>
-    <string id="PAIDJ1aQnLC" text="部队不在军团中且没有当前命令时执行的命令。"/>
+    <string id="PAIDJ1aQnLC" text="未加入军团且命令队列为空时执行。新下达的命令优先。"/>
     <string id="PAIn8Kp9KPp" text="输入自动招募比例"/>
     <string id="PAIdpT9SuVN" text="当部队人数低于人数上限的该百分比时，会开始招募。"/>
     <string id="PAIXIv9UgAt" text="更改"/>
-    <string id="PAIIAZIrPw0" text="除非在模组选项中启用商队兵种转换，否则这些数值对商队无效。"/>
-    <string id="PAIQAHEYKZ2" text="除非在模组选项中启用商队兵种转换，否则模板对商队无效。"/>
     <string id="PATZD6SvrZr" text="无模板"/>
     <string id="PAI8qha4sZa" text="该英雄是军团领袖，对其部队下达的命令将作用于整个军团。"/>
     <string id="PAIQnwbXcqc" text="选项"/>
@@ -154,11 +145,10 @@
     <string id="PAIgXDbzpdD" text="围攻定居点"/>
     <string id="PAIzxQXNul8" text="部队或军团将围攻目标定居点。占领目标或进攻军团被击败后，此命令会被清除。"/>
     <string id="PAIgNGL6W5j" text="防守定居点"/>
-    <string id="PAITZmUFJSB" text="驻留在定居点的驻军中。如果当地食物不足，部队可能偶尔前往其他定居点购买食物。"/>
+    <string id="PAITZmUFJSB" text="守卫城镇或城堡，必要时外出补给。"/>
     <string id="PAIEv0gLuYi" text="选择要复制的设置。"/>
-    <string id="PAIZZEi6e9F" text="可以选择多个选项。"/>
+    <string id="PAIZZEi6e9F" text="可多选。复制命令时，只能粘贴给可执行这些命令的 AI 部队。"/>
     <string id="PAI42PrfM04" text="部队构成"/>
-    <string id="PAI6XKZojTt" text="命令"/>
     <string id="PAI0HrENRV2" text="选择要删除的模板"/>
     <string id="PAGIUuSgSnB" text="确定要删除模板 {TEMPLATE} 吗？"/>
     <string id="PABrUnTTy9r" text="模板“{TEMPLATE}”中的兵种"/>
@@ -177,12 +167,12 @@
     <string id="PAI5AWANWod" text="必须输入数字"/>
     <string id="PAIxE5LIta2" text="微调模板"/>
     <string id="PAI_AUTO_BATTLE_COMMANDER" text="自动战场指挥官"/>
-    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="部署结束后，自动将玩家所有编队交给游戏原生战术 AI 指挥。你仍然亲自控制主角，并可随时使用战场指挥官快捷键切换指挥权。"/>
+    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="部署结束后，AI 接管你可指挥的编队及后续新增编队。主角仍由你操作，手动收回的单个编队不会被再次接管。"/>
     <string id="PAI_BATTLE_COMMANDER_KEY" text="战场指挥官："/>
     <string id="PAI_BATTLE_COMMANDER_KEY_HINT" text="在战斗中切换原生 AI 指挥，并在关闭时恢复此前的编队控制状态。"/>
     <string id="PAI_BATTLE_COMMANDER_ENABLED" text="战场 AI 已接管你的编队，你仍可控制主角。按 {KEYBIND} 收回指挥权。"/>
     <string id="PAI_BATTLE_COMMANDER_DISABLED" text="你已收回编队指挥权。"/>
-    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="此任务中无法使用战场 AI 指挥。"/>
+    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="当前无法接管，请确认已完成部署且有可指挥的编队。"/>
     <string id="PAI_locked_formation" text="此部队模板未使用该编队类型。"/>
     <string id="PAI_order_stopped_invalid_target" text="{PARTY} 因目标无效，已停止执行“{ORDER}”。"/>
     <string id="PAI_order_stopped_no_valid_targets" text="{PARTY} 因找不到合适目标，已停止执行“{ORDER}”。"/>
@@ -198,10 +188,10 @@
     <string id="PAIhtLyrJ96" text="巡逻半径：{PERCENTAGE}%"/>
     <string id="PAIi6it5mnL" text="输入遣散多余士兵的比例"/>
     <string id="PAIkYqZ80Dt" text="数值必须大于 {MINVALUE}"/>
-    <string id="PAIMaf6ECHe" text="调整巡逻命令的半径，直到得到满意效果。百分比以默认巡逻半径为基准。"/>
-    <string id="PAIQVkiTiSf" text="超过此比例时遣散多余士兵："/>
+    <string id="PAIMaf6ECHe" text="按默认巡逻半径的百分比设置巡逻范围。"/>
+    <string id="PAIQVkiTiSf" text="超过此兵力比例时遣散多余士兵"/>
     <string id="PAIRCSZxGNl" text="允许此部队从你的驻军中带走士兵。"/>
-    <string id="PAIrFBBz1kW" text="遣散不符合部队模板或指定兵种比例的士兵。只有当部队人数超过指定比例后才会执行，以免部队陷入兵力不足。"/>
+    <string id="PAIrFBBz1kW" text="仅在兵力高于编制上限的该比例时，遣散不符合模板或超出配兵比例的士兵。"/>
     <string id="PAItU2CGhot" text="当部队人数超过人数上限的该百分比后，开始遣散不符合模板的士兵。"/>
     <string id="PAIu0g5Z5Yk" text="允许此部队从敌方定居点招募士兵。这对深入敌后的部队可能有用，但也有风险。"/>
     <string id="PAIY2oX1c1Y" text="从敌方定居点招募"/>
@@ -221,17 +211,16 @@
     <string id="PAI_AUTO_ELITE_CARAVANS" text="组建精锐商队"/>
     <string id="PAI_AUTO_ELITE_CARAVANS_HINT" text="使用价格更高、初始护卫更强的精锐商队。"/>
     <string id="PAI_AUTO_CARAVAN_LIMIT" text="商队数量上限"/>
-    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="玩家家族可同时存在的商队上限。选择“上限”表示不设限制。"/>
+    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="你名下正在运行的商队数量上限。选择“上限”表示不设限制。"/>
     <string id="PAI_AUTO_CARAVAN_RESERVE" text="保留金币"/>
     <string id="PAI_AUTO_CARAVAN_RESERVE_HINT" text="只有支付组建费用后仍能保留这些金币时，才会自动建立商队。"/>
-    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} 已在 {SETTLEMENT} 自动组建商队，花费 {COST}{GOLD_ICON}。"/>
+    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} 已在{SETTLEMENT}自动组建商队，花费 {COST} 第纳尔。"/>
     <string id="PAI_AUTOMATION_LEVEL" text="定居点自动化"/>
-    <string id="PAI_AUTOMATION_LEVEL_HINT" text="设置部队进入城市或村庄后自动执行的操作。完全自动还会按模板配兵，并用队伍库存为队内英雄更换更优装备。"/>
+    <string id="PAI_AUTOMATION_LEVEL_HINT" text="设置进城或进村时自动执行的操作。完全自动会按模板配兵，换装可单独关闭。"/>
     <string id="PAI_AUTOMATION_OFF" text="关闭"/>
     <string id="PAI_AUTOMATION_RECRUIT" text="仅招募"/>
     <string id="PAI_AUTOMATION_UPGRADE" text="招募并升级"/>
     <string id="PAI_AUTOMATION_FULL" text="完全自动"/>
-    <string id="PAI_AUTOMATION_RESULT" text="部队 AI：招募 {RECRUITED}，升级 {UPGRADED}，配兵 {BALANCED}，换装 {EQUIPPED}。"/>
     <string id="PAI_BUILTIN_STRONGEST" text="内置：v1.5.7 全阵营最强"/>
     <string id="PAI_BUILTIN_CULTURE" text="内置：{CULTURE} 最优解"/>
     <string id="PAI_UI_COPY" text="复制"/>
@@ -241,12 +230,55 @@
     <string id="PAI_UI_EMPTY_TEXT" text="创建家族部队、启用商队管理，或启用驻军管理后即可在此管理。"/>
     <string id="PAI_UI_COLUMN_NAME" text="部队 / 驻军"/>
     <string id="PAI_UI_COLUMN_STRENGTH" text="兵力"/>
-    <string id="PAI_UI_COLUMN_COMPOSITION" text="兵种构成"/>
+    <string id="PAI_UI_COLUMN_COMPOSITION" text="目标配兵比例"/>
     <string id="PAI_UI_COLUMN_TEMPLATE" text="模板"/>
     <string id="PAI_UI_COLUMN_STATUS" text="命令 / 状态"/>
     <string id="PAI_UI_COPY_IDLE" text="选择一行以复制其设置。"/>
     <string id="PAI_UI_COPY_READY" text="已选择一个复制来源，点击“复制”继续。"/>
     <string id="PAI_UI_PASTE_IDLE" text="已复制 {SOURCE} 的设置。请选择一个或多个兼容目标。"/>
-    <string id="PAI_UI_PASTE_READY" text="已复制 {SOURCE} 的设置，当前选择 {COUNT} 个目标。"/>
+    <string id="PAI_UI_PASTE_READY" text="已复制 {SOURCE} 的设置，选中 {COUNT} 个目标。"/>
+    <string id="PAI_ATTENTION" text="需要关注"/>
+    <string id="PAI_BUSY" text="战斗中"/>
+    <string id="PAI_CLEAR_CONFIRM" text="清除当前命令和全部待执行命令？"/>
+    <string id="PAI_COPY_FALLBACK" text="后备命令"/>
+    <string id="PAI_COPY_IDLE" text="替换目标部队的后备命令。选择“无”会清除原有后备命令。"/>
+    <string id="PAI_COPY_OPTIONS" text="仅复制双方共有的选项。命令、模板和配兵比例需单独选择。"/>
+    <string id="PAI_COPY_QUEUE" text="替换当前命令和待执行命令。复制空队列会清空目标队列。"/>
+    <string id="PAI_COPY_RATIO" text="复制配兵比例，并按目标模板可用的兵种调整。"/>
+    <string id="PAI_COPY_TEMPLATE" text="替换模板，保留兼容的配兵比例。复制“无模板”会移除目标模板。"/>
+    <string id="PAI_FALLBACK_ACTIVE" text="后备 · {ORDER}"/>
+    <string id="PAI_FALLBACK_LINE" text="空闲时执行 · {ORDER}"/>
+    <string id="PAI_GARRISON_MAX" text="驻军 · 兵阶不限"/>
+    <string id="PAI_GARRISON_SIEGE" text="驻军被围"/>
+    <string id="PAI_GARRISON_TIER" text="驻军 · 最高 {TIER} 阶"/>
+    <string id="PAI_NEXT_ORDER" text="下一项 · {ORDER}（共 {COUNT} 项待执行）"/>
+    <string id="PAI_NO_COPY_TARGET" text="暂无兼容目标。请在同类部队或驻军之间复制设置。"/>
+    <string id="PAI_NO_PARTY" text="尚未带队"/>
+    <string id="PAI_NO_TARGETS" text="这条命令目前没有可选目标。"/>
+    <string id="PAI_ORDER_CURRENT" text="当前 · {ORDER}"/>
+    <string id="PAI_PAUSED_FOOD" text="命令暂停 · 口粮仅够 3 天或更少"/>
+    <string id="PAI_RATIO_HINT" text="锁定要保留的比例，调整其余兵种时总计保持 100%。"/>
+    <string id="PAI_ROUTE_ALL" text="可前往未被围攻的非敌对城镇。"/>
+    <string id="PAI_ROUTE_ALT" text="名单内暂时没有其他可选的安全城镇，允许临时改道。"/>
+    <string id="PAI_ROUTE_LIST" text="仅前往名单中的安全城镇。"/>
+    <string id="PAI_TOWN_ENEMY" text="敌对城镇，交战期间暂时避开。"/>
+    <string id="PAI_TOWN_OPEN" text="非敌对且未被围攻，可作为贸易目的地。"/>
+    <string id="PAI_TOWN_SIEGE" text="正被围攻，解围前暂时避开。"/>
+    <string id="PAI_TRADE_ALT" text="临时改道 · {GOLD} 第纳尔"/>
+    <string id="PAI_TRADE_FUNDS" text="商队资金 · {GOLD} 第纳尔"/>
+    <string id="PAI_TRADE_HINT" text="{PAYOUT}周转金 {GOLD}，预留 {RESERVE} 后，可用于招募、升级和转兵的金额为 {AVAILABLE}。{ROUTE}"/>
+    <string id="PAI_TRADE_LOW" text="本金偏低 · {GOLD} 第纳尔"/>
+    <string id="PAI_FALLBACK_RETRY" text="后备命令暂无可用目标，稍后重试"/>
+    <string id="PAI_AUTO_EQUIP" text="同伴自动换装（完全自动时）"/>
+    <string id="PAI_AUTO_EQUIP_HINT" text="完全自动时，进城、进村和分配战利品后，用未锁定的库存改善队内英雄的战斗装备。关闭后保留手动搭配，招募和升级照常进行。"/>
+    <string id="PAI_EQUIP_OFF" text="完全自动 · 保留手配装备"/>
+    <string id="PAI_LOCKS_UNAVAILABLE" text="暂时无法读取物品锁定状态，已跳过主队自动换装及需要物品的升级。"/>
+    <string id="PAI_DONE_RECRUIT" text="招募 {COUNT} 人"/>
+    <string id="PAI_DONE_UPGRADE" text="升级 {COUNT} 人"/>
+    <string id="PAI_DONE_BALANCE" text="转兵 {COUNT} 人"/>
+    <string id="PAI_DONE_EQUIP" text="换装 {COUNT} 件"/>
+    <string id="PAI_TRADE_REPORT" text="本金 {GOLD} · 预计分红 {INCOME}"/>
+    <string id="PAI_TRADE_PAYOUT" text="预计分红 {INCOME} 第纳尔，实收以每日结算为准。"/>
+    <string id="PAI_TRADE_UNKNOWN" text="暂时无法估算分红。"/>
   </strings>
 </base>

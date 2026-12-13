@@ -42,7 +42,7 @@
               HeightSizePolicy="Fixed"
               SuggestedWidth="338"
               SuggestedHeight="42"
-              MarginLeft="35"
+              MarginLeft="30"
               HorizontalAlignment="Center"
               VerticalAlignment="Bottom"
               Filler="Filler"
@@ -125,7 +125,7 @@
               HeightSizePolicy="Fixed"
               SuggestedWidth="40"
               SuggestedHeight="40"
-              MarginRight="25"
+              MarginRight="0"
               ButtonType="Toggle"
               IsSelected="@IsLocked"
               IsEnabled="@IsLockToggleable"
@@ -140,30 +140,11 @@
                   UnlockedBrush="OrderOfBattle.Formation.Class.Unlocked"
                   IsLocked="@IsLocked" />
 
+                <HintWidget DataSource="{LockHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
               </Children>
             </ButtonWidget>
-
-            <HintWidget
-              DataSource="{LockHint}"
-              DoNotAcceptEvents="true"
-              WidthSizePolicy="Fixed"
-              HeightSizePolicy="Fixed"
-              SuggestedWidth="40"
-              SuggestedHeight="40"
-              VerticalAlignment="Center"
-              MarginRight="25"
-              Command.HoverBegin="ExecuteBeginHint"
-              Command.HoverEnd="ExecuteEndHint" />
-
           </Children>
         </ListPanel>
-
-        <TutorialHighlightItemBrushWidget
-          WidthSizePolicy="StretchToParent"
-          HeightSizePolicy="StretchToParent"
-          Brush="TutorialHighlightBrush"
-          IsHighlightEnabled="@IsWeightHighlightActive"
-          IsVisible="false" />
 
       </Children>
     </Widget>

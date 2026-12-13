@@ -9,6 +9,8 @@ public class CompositionSliderRowVM : ViewModel
 {
     public event Action<CompositionSliderRowVM>? UserChangedValue;
 
+    internal event Action? LockChanged;
+
     private bool _isProgrammatic;
     private int _value;
     private bool _isLocked;
@@ -25,7 +27,7 @@ public class CompositionSliderRowVM : ViewModel
         IsSliderEnabled = !IsLocked;
 
         LockHint = IsLockToggleable
-            ? new HintViewModel()
+            ? new HintViewModel(new TextObject("{=PAI_RATIO_HINT}Lock a ratio to keep it fixed. Other ratios adjust to total 100%."))
             : new HintViewModel(
                 new TextObject("{=PAI_locked_formation}This formation class is not used by this party's template."));
     }
@@ -58,12 +60,14 @@ public class CompositionSliderRowVM : ViewModel
         get => _isLocked;
         set
         {
+            if (!IsLockToggleable && !value) return;
             IsSliderEnabled = !value;
 
             if (value != _isLocked)
             {
                 _isLocked = value;
                 OnPropertyChangedWithValue(value, nameof(IsLocked));
+                LockChanged?.Invoke();
             }
         }
     }

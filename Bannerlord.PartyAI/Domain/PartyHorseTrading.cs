@@ -88,6 +88,7 @@ public static class PartyHorseTrading
         var totalCosts = 0;
         var oldGold = mobileParty.LeaderHero.Gold;
         var budget = Math.Min(settings.BuyHorsesBudgetToday, oldGold);
+        if (budget <= 0) return;
 
         foreach (var element in horses)
         {

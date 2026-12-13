@@ -19,6 +19,7 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
     private readonly PartyAIClanPartySettingsManager? _settings;
     private readonly Dictionary<Agent, float> _evadingAgents = new();
     private readonly Dictionary<int, TrackedMissile> _processedMissiles = new();
+    private readonly List<Agent> _expiredAgents = new();
     private float _nextScanTime;
 
     internal SiegeArtilleryAvoidanceBehavior(PartyAIClanPartySettingsManager? settings)
@@ -33,20 +34,17 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
             return;
         }
 
-        // Release agents before the feature check: if the option is
-        // switched off mid-battle (or the mission stops being a siege),
-        // evading agents must be freed from scripted movement instead of
-        // staying stuck until OnEndMission.
-        ReleaseExpiredAgents();
-
         if (!AvoidSiegeArtillery
             || !Mission.IsSiegeBattle
             || Mission.Mode != TaleWorlds.Core.MissionMode.Battle
             || !Mission.IsDeploymentFinished)
         {
+            if (_evadingAgents.Count != 0 || _processedMissiles.Count != 0)
+                ReleaseAllAgents();
             return;
         }
 
+        ReleaseExpiredAgents();
         if (Mission.CurrentTime < _nextScanTime)
         {
             return;
@@ -190,6 +188,8 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
         if (agent is null
             || !agent.IsActive()
             || agent == Mission.MainAgent
+            || agent.IsPlayerControlled || !agent.IsAIControlled
+            || (!_evadingAgents.ContainsKey(agent) && !agent.CanBeAssignedForScriptedMovement())
             || agent.IsMount
             || agent.IsUsingGameObject
             || agent.IsDetachedFromFormation
@@ -346,30 +346,38 @@ internal sealed class SiegeArtilleryAvoidanceBehavior : MissionLogic
 
     private void ReleaseExpiredAgents()
     {
-        foreach (Agent agent in _evadingAgents
-            .Where(pair => pair.Value <= Mission.CurrentTime || !pair.Key.IsActive())
-            .Select(pair => pair.Key)
-            .ToList())
+        if (_evadingAgents.Count == 0)
+            return;
+
+        foreach (var pair in _evadingAgents)
         {
-            if (agent.IsActive())
-            {
-                agent.DisableScriptedMovement();
-                agent.ForceAiBehaviorSelection();
-            }
+            if (pair.Value <= Mission.CurrentTime || !pair.Key.IsActive()
+                || pair.Key.Formation?.IsAIControlled != true || pair.Key.IsPlayerControlled)
+                _expiredAgents.Add(pair.Key);
+        }
+
+        foreach (Agent agent in _expiredAgents)
+        {
+            ReleaseAgent(agent);
             _evadingAgents.Remove(agent);
         }
+        _expiredAgents.Clear();
+    }
+
+    private static void ReleaseAgent(Agent agent)
+    {
+        if (!agent.IsActive())
+            return;
+        agent.DisableScriptedMovement();
+        if (agent.IsAIControlled)
+            agent.ForceAiBehaviorSelection();
     }
 
     private void ReleaseAllAgents()
     {
-        foreach (Agent agent in _evadingAgents.Keys.ToList())
-        {
-            if (agent.IsActive())
-            {
-                agent.DisableScriptedMovement();
-                agent.ForceAiBehaviorSelection();
-            }
-        }
+        foreach (Agent agent in _evadingAgents.Keys)
+            ReleaseAgent(agent);
+
         _evadingAgents.Clear();
         _processedMissiles.Clear();
     }

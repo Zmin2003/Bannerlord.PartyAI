@@ -1,5 +1,4 @@
 ﻿using Bannerlord.PartyAI.Domain.Models;
-using System;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
@@ -8,7 +7,7 @@ namespace Bannerlord.PartyAI.ViewModels.Components;
 
 public class PartyAICompositionDisplayVM : ViewModel
 {
-    private readonly PartyComposition _composition;
+    private readonly int[] _percentages = new int[4];
 
     private HintViewModel _infantryHint = null!;
 
@@ -21,23 +20,22 @@ public class PartyAICompositionDisplayVM : ViewModel
     public PartyAICompositionDisplayVM(PartyComposition composition, int spacing = 0)
         : this()
     {
-        _composition = new PartyComposition(composition);
-        _composition.Scale(100);
+        _percentages = composition.Percentages();
 
         Spacing = spacing;
     }
 
     [DataSourceProperty]
-    public string InfantryCount => ((int)Math.Round(_composition.Infantry)).ToString() + "%";
+    public string InfantryCount => _percentages[0].ToString() + "%";
 
     [DataSourceProperty]
-    public string RangedCount => ((int)Math.Round(_composition.Ranged)).ToString() + "%";
+    public string RangedCount => _percentages[1].ToString() + "%";
 
     [DataSourceProperty]
-    public string CavalryCount => ((int)Math.Round(_composition.Cavalry)).ToString() + "%";
+    public string CavalryCount => _percentages[2].ToString() + "%";
 
     [DataSourceProperty]
-    public string HorseArcherCount => ((int)Math.Round(_composition.HorseArcher)).ToString() + "%";
+    public string HorseArcherCount => _percentages[3].ToString() + "%";
 
     [DataSourceProperty]
     public HintViewModel InfantryHint
@@ -112,7 +110,6 @@ public class PartyAICompositionDisplayVM : ViewModel
 
     public PartyAICompositionDisplayVM()
     {
-        _composition = new PartyComposition();
         InfantryHint = new HintViewModel(new TextObject("{=1Bm1Wk1v}Infantry"));
         RangedHint = new HintViewModel(new TextObject("{=bIiBytSB}Archers"));
         CavalryHint = new HintViewModel(new TextObject("{=YVGtcLHF}Cavalry"));

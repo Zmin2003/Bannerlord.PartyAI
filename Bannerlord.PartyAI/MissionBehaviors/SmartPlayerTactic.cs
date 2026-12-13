@@ -15,14 +15,6 @@ internal sealed class SmartPlayerTactic : TacticComponent
         Press
     }
 
-    private enum PowerBracket
-    {
-        Uninitialized,
-        Disadvantaged,
-        Balanced,
-        Advantaged
-    }
-
     private BattlePhase _phase = BattlePhase.Uninitialized;
     private PowerBracket _powerBracket = PowerBracket.Uninitialized;
 
@@ -44,7 +36,8 @@ internal sealed class SmartPlayerTactic : TacticComponent
         }
 
         int controlledCount = Team.GetAIControlledFormationCount();
-        bool changed = controlledCount != _AIControlledFormationCount;
+        bool changed = controlledCount != _AIControlledFormationCount
+            || (controlledCount > 0 && ReferenceFormation() is null);
         _AIControlledFormationCount = controlledCount;
 
         changed |= !IsValid(_mainInfantry, static formation => formation.QuerySystem?.IsInfantryFormation == true);
@@ -75,8 +68,8 @@ internal sealed class SmartPlayerTactic : TacticComponent
             ManageFormationCounts();
         }
 
-        BattlePhase nextPhase = DeterminePhase();
-        PowerBracket nextBracket = DeterminePowerBracket();
+        PowerBracket nextBracket = BattleDecisions.UpdateBracket(_powerBracket, Team.QuerySystem.RemainingPowerRatio);
+        BattlePhase nextPhase = DeterminePhase(nextBracket);
         if (formationsChanged
             || nextPhase != _phase
             || nextBracket != _powerBracket
@@ -93,7 +86,8 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
     protected override float GetTacticWeight()
     {
-        if (Team?.QuerySystem is null)
+        if (Team?.QuerySystem is null || !BattleDecisions.ValidRatio(Team.QuerySystem.RemainingPowerRatio)
+            || Team.QuerySystem.EnemyUnitCount <= 0)
         {
             return 0f;
         }
@@ -110,23 +104,14 @@ internal sealed class SmartPlayerTactic : TacticComponent
         return combinedArmsFactor * defensivePenalty * MathF.Sqrt(powerRatio);
     }
 
-    private PowerBracket DeterminePowerBracket()
+    private Formation? ReferenceFormation()
     {
-        float powerRatio = Team?.QuerySystem?.RemainingPowerRatio ?? 1f;
-        if (powerRatio < 0.85f)
-        {
-            return PowerBracket.Disadvantaged;
-        }
-
-        if (powerRatio >= 1.20f)
-        {
-            return PowerBracket.Advantaged;
-        }
-
-        return PowerBracket.Balanced;
+        static Formation? Active(Formation? f) => f is { IsAIControlled: true, CountOfUnits: > 0 } ? f : null;
+        return Active(_mainInfantry) ?? Active(_archers) ?? Active(_leftCavalry)
+            ?? Active(_rightCavalry) ?? Active(_rangedCavalry);
     }
 
-    private BattlePhase DeterminePhase()
+    private BattlePhase DeterminePhase(PowerBracket bracket)
     {
         bool isDefenseApplicable = Team?.TeamAI?.IsDefenseApplicable == true;
         if (Team?.QuerySystem is null)
@@ -134,7 +119,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
             return isDefenseApplicable ? BattlePhase.Hold : BattlePhase.Approach;
         }
 
-        Formation? reference = _mainInfantry ?? _archers ?? _leftCavalry ?? _rightCavalry ?? _rangedCavalry;
+        Formation? reference = ReferenceFormation();
         if (reference is null || !TryGetNearestThreatContactTime(reference, out float timeToContact))
         {
             return isDefenseApplicable ? BattlePhase.Hold : BattlePhase.Approach;
@@ -144,7 +129,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
 
         float powerRatio = Team.QuerySystem.RemainingPowerRatio;
         bool shouldDefend = isDefenseApplicable
-            || powerRatio < 0.92f
+            || powerRatio < (_phase == BattlePhase.Hold ? 0.96f : 0.92f)
             || (Team.QuerySystem.AllyRangedRatio
                 > Team.QuerySystem.EnemyRangedRatio + 0.15f);
 
@@ -155,9 +140,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
                 : BattlePhase.Approach;
         }
 
-        bool hasDecisiveAdvantage = powerRatio >= 1.20f;
-        bool enemyIsCollapsing = Team.QuerySystem.EnemyUnitCount <= MathF.Max(10f, Team.QuerySystem.AllyUnitCount * 0.45f);
-        return hasDecisiveAdvantage || enemyIsCollapsing
+        return BattleDecisions.ShouldPress(bracket, Team.QuerySystem.AllyUnitCount, Team.QuerySystem.EnemyUnitCount)
             ? BattlePhase.Press
             : BattlePhase.Engage;
     }
@@ -271,7 +254,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
                 SetInfantryArrangement(defensive: false);
                 _mainInfantry.AI.SetBehaviorWeight<BehaviorCautiousAdvance>(0.8f);
                 _mainInfantry.AI.SetBehaviorWeight<BehaviorTacticalCharge>(
-                    Team.QuerySystem.RemainingPowerRatio < 0.85f ? 1.1f : 1.8f);
+                    _powerBracket == PowerBracket.Disadvantaged ? 1.1f : 1.8f);
                 break;
             case BattlePhase.Press:
                 SetInfantryArrangement(defensive: false);
@@ -326,7 +309,7 @@ internal sealed class SmartPlayerTactic : TacticComponent
             ArrangementOrder.ArrangementOrderEnum.Skein));
 
         if (_phase is BattlePhase.Hold or BattlePhase.Approach
-            || Team.QuerySystem.RemainingPowerRatio < 0.85f)
+            || _powerBracket == PowerBracket.Disadvantaged)
         {
             if (cavalry.AI.SetBehaviorWeight<BehaviorProtectFlank>(1.8f) is { } protectFlank)
             {
@@ -394,6 +377,6 @@ internal sealed class SmartPlayerTactic : TacticComponent
     private static bool IsValid(Formation? formation, System.Func<Formation, bool> predicate)
     {
         return formation == null
-            || (formation.CountOfUnits > 0 && formation.QuerySystem is not null && predicate(formation));
+            || (formation.IsAIControlled && formation.CountOfUnits > 0 && formation.QuerySystem is not null && predicate(formation));
     }
 }

@@ -33,7 +33,7 @@
 								<HintWidget DataSource="{MaxTroopTierHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" IsDisabled="false" />
 							</Children>
 						</TextWidget>
-						<PartyAIDropdown Parameter.DataSource="{MaxTroopTierDropdown}" WidthSizePolicy="Fixed" SuggestedWidth="45" UpdateChildrenStates='true' MarginLeft="25" VerticalAlignment="Center" />
+						<PartyAIDropdown Parameter.DataSource="{MaxTroopTierDropdown}" WidthSizePolicy="Fixed" SuggestedWidth="100" UpdateChildrenStates='true' MarginLeft="25" VerticalAlignment="Center" />
 					</Children>
 				</ListPanel>
 

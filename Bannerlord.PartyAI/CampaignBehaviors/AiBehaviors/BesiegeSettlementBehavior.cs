@@ -58,6 +58,12 @@ internal class BesiegeSettlementBehavior : PartyOrderBehaviorBase
             return;
         }
 
+        if (!settings.AllowSieging)
+        {
+            settings.ClearOrder();
+            return;
+        }
+
         var target = order.Target as Settlement;
 
         if (target is null)

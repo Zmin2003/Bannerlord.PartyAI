@@ -23,6 +23,7 @@ public class PartyAIControlsMenuScreen : ScreenBase, IGameStateListener
     private GauntletLayer? _gauntletLayer;
     private readonly PartyAIControlsMenuState _partyAIControlsMenuState;
     private PartyAIControlsMenuVM? _dataSource;
+    private bool _hadFocus;
     private readonly List<SpriteCategory> _spriteCategories = new();
 
     public PartyAIControlsMenuScreen(PartyAIControlsMenuState partyAIControlsMenuState)
@@ -68,6 +69,7 @@ public class PartyAIControlsMenuScreen : ScreenBase, IGameStateListener
             RemoveLayer(_gauntletLayer);
             _gauntletLayer = null;
         }
+        _hadFocus = false;
         _dataSource = null;
     }
 
@@ -75,14 +77,24 @@ public class PartyAIControlsMenuScreen : ScreenBase, IGameStateListener
     {
         base.OnFrameTick(dt);
         if (_gauntletLayer is not GauntletLayer layer
-            || _dataSource is not PartyAIControlsMenuVM dataSource)
+            || _dataSource is not PartyAIControlsMenuVM dataSource
+            || ScreenManager.FocusedLayer != layer || InformationManager.IsAnyInquiryActive()
+            || SubModule.InformationManager.HasOpenQuery)
         {
+            _hadFocus = false;
+            return;
+        }
+        if (!_hadFocus)
+        {
+            _hadFocus = true;
             return;
         }
 
         if (layer.Input.IsKeyReleased(TaleWorlds.InputSystem.InputKey.Escape))
         {
-            dataSource.ExecuteDone();
+            if (dataSource.CanCancelCopy) dataSource.CancelCopy();
+            else dataSource.ExecuteDone();
+            return;
         }
 
         if (layer.Input.IsKeyDown(TaleWorlds.InputSystem.InputKey.LeftControl)
