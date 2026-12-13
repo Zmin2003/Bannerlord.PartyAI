@@ -39,7 +39,9 @@ public static class Recruitment
 
         if (allowConversionFallback
             && CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(party.MobileParty)
-            && heroSettings.PartyTemplate != null)
+            && heroSettings.TroopsConvertibleToday > 0
+            && heroSettings.PartyTemplate?.Troops?.Any(t => t != null && !t.IsHero
+                && !IsOverMaxTier(t, heroSettings.MaxTroopTier)) == true)
         {
             return true;
         }
@@ -325,10 +327,10 @@ public static class Recruitment
         int availableGold = (mobileParty == MobileParty.MainParty || mobileParty.IsGarrison)
             ? buyer.Gold
             : mobileParty.IsCaravan
-                ? Math.Max(0, mobileParty.PartyTradeGold - CampaignBehaviors.PartyAITroopRecruiter.CaravanTradeCapitalReserve)
+                ? CaravanBudget.Spendable(mobileParty.PartyTradeGold)
                 : Math.Max(buyer.Gold, mobileParty.PartyTradeGold);
 
-        return availableGold >= recruitmentCost
+        return recruitmentCost >= 0 && availableGold >= recruitmentCost
             && mobileParty.GetAvailableWageBudget() >= wage;
     }
 

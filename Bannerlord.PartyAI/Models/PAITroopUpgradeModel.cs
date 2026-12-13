@@ -43,7 +43,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
         }
 
         CharacterObject? upgradeTarget = troop.UpgradeTargets[upgradeTargetIndex];
-        if (upgradeTarget is null)
+        if (upgradeTarget is null || !CanFundCaravanUpgrade(party, troop, upgradeTarget))
         {
             return 0f;
         }
@@ -79,6 +79,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
             CharacterObject? siblingTarget = troop.UpgradeTargets[i];
             if (siblingTarget is not null
+                && CanFundCaravanUpgrade(party, troop, siblingTarget)
                 && Recruitment.ShouldRecruit(comp, heroSettings, siblingTarget, party))
             {
                 return 0f;
@@ -93,7 +94,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
             var currentTargets = Recruitment.UpgradeTargets(troop, true, heroSettings.PartyTemplate)
                 .ConvertAll(c => c.DefaultFormationClass.FallbackClass())
                 .Distinct();
-            if (Enumerable.SequenceEqual(newTargets, currentTargets))
+            if (new HashSet<FormationClass>(newTargets).SetEquals(currentTargets))
             {
                 return 1f;
             }
@@ -155,10 +156,28 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
         return SubModule.PartySettingsManager.IsManageable(party.LeaderHero);
     }
 
+    private bool CanFundCaravanUpgrade(PartyBase party, CharacterObject troop, CharacterObject target)
+    {
+        if (party.MobileParty?.IsCaravan != true)
+            return true;
+
+        // Native upgrades are batched. Check the entire XP-eligible stack before offering it.
+        int index = party.MemberRoster?.FindIndexOfTroop(troop) ?? -1;
+        if (index < 0 || party.MemberRoster == null)
+            return false;
+        var stack = party.MemberRoster.GetElementCopyAtIndex(index);
+        int xpCost = BaseModel.GetXpCostForUpgrade(party, troop, target);
+        int count = xpCost > 0 ? System.Math.Min(stack.Number, stack.Xp / xpCost) : stack.Number;
+        int cost = BaseModel.GetGoldCostForUpgrade(party, troop, target).RoundedResultNumber;
+        return CaravanBudget.CanSpend(party.MobileParty.PartyTradeGold, cost, count);
+    }
+
     #region Pass-through overrides
     public override bool CanPartyUpgradeTroopToTarget(PartyBase party, CharacterObject character, CharacterObject target)
     {
-        return BaseModel.CanPartyUpgradeTroopToTarget(party, character, target);
+        return BaseModel.CanPartyUpgradeTroopToTarget(party, character, target)
+            && (party?.MobileParty?.IsCaravan != true || !IsPartyManaged(party)
+                || CanFundCaravanUpgrade(party, character, target));
     }
 
     public override bool DoesPartyHaveRequiredPerksForUpgrade(PartyBase party, CharacterObject character, CharacterObject upgradeTarget, out PerkObject requiredPerk)

@@ -48,6 +48,9 @@ public class PartyAiEntitySettings
     [SaveableProperty(27)] public float PatrolRadius { get; set; } = 1f;
     [SaveableProperty(28)] public bool RecruitFromEnemySettlements { get; set; } = false;
     [SaveableProperty(29)] public SettlementAutomationLevel SettlementAutomation { get; set; } = SettlementAutomationLevel.Full;
+    // Missing in older saves. False preserves the previous Full Auto behaviour.
+    [SaveableProperty(30)] public bool PreserveHeroEquipment { get; set; }
+    internal bool ShouldEquipHeroes => SettlementAutomation == SettlementAutomationLevel.Full && !PreserveHeroEquipment;
 
     public PartyAiEntitySettings()
     {
@@ -291,6 +294,7 @@ public class PartyAiEntitySettings
         PatrolRadius = settings.PatrolRadius;
         RecruitFromEnemySettlements = settings.RecruitFromEnemySettlements;
         SettlementAutomation = settings.SettlementAutomation;
+        PreserveHeroEquipment = settings.PreserveHeroEquipment;
     }
 
     internal void SetHorseBudget(int amount)

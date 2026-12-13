@@ -167,12 +167,12 @@
     <string id="PAI5AWANWod" text="You must enter a number"/>
     <string id="PAIxE5LIta2" text="Fine Tune Template"/>
     <string id="PAI_AUTO_BATTLE_COMMANDER" text="Automatic Battle Commander"/>
-    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="Automatically hand all player formations to the native tactical AI after deployment. Your character remains under your control, and the battle commander key toggles command at any time."/>
+    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="Delegate selectable formations after deployment, including new reinforcements. You control your character. Taking a formation back manually keeps it under your control."/>
     <string id="PAI_BATTLE_COMMANDER_KEY" text="Battle Commander: "/>
     <string id="PAI_BATTLE_COMMANDER_KEY_HINT" text="Toggle between native AI command and your previous formation control state during battle."/>
     <string id="PAI_BATTLE_COMMANDER_ENABLED" text="The battle AI now commands your formations. You still control your character. Press {KEYBIND} to resume command."/>
     <string id="PAI_BATTLE_COMMANDER_DISABLED" text="You have resumed command of your formations."/>
-    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="Battle AI command is unavailable in this mission."/>
+    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="AI command requires completed deployment and a formation under your command."/>
     <string id="PAI_locked_formation" text="This formation class is not used by this party's template."/>
     <string id="PAI_order_stopped_invalid_target" text="{PARTY} is no longer {ORDER} because their target is invalid."/>
     <string id="PAI_order_stopped_no_valid_targets" text="{PARTY} is no longer {ORDER} because no suitable target could be found."/>
@@ -211,17 +211,16 @@
     <string id="PAI_AUTO_ELITE_CARAVANS" text="Use Elite Caravans"/>
     <string id="PAI_AUTO_ELITE_CARAVANS_HINT" text="Create the more expensive caravan variant with stronger starting guards."/>
     <string id="PAI_AUTO_CARAVAN_LIMIT" text="Caravan Limit"/>
-    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="Maximum number of active player-clan caravans. Max removes the limit."/>
+    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="Maximum number of active caravans you own. Max removes the limit."/>
     <string id="PAI_AUTO_CARAVAN_RESERVE" text="Keep Gold Reserve"/>
     <string id="PAI_AUTO_CARAVAN_RESERVE_HINT" text="A caravan is only formed if this much gold remains after paying its creation cost."/>
-    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} formed an automatically managed caravan in {SETTLEMENT} for {COST}{GOLD_ICON}."/>
+    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} formed an automatically managed caravan in {SETTLEMENT} for {COST} denars."/>
     <string id="PAI_AUTOMATION_LEVEL" text="Settlement Automation"/>
-    <string id="PAI_AUTOMATION_LEVEL_HINT" text="Choose what happens automatically after this party enters a town or village. Full Auto also balances the template and equips party heroes from inventory."/>
+    <string id="PAI_AUTOMATION_LEVEL_HINT" text="Choose what happens automatically after this party enters a town or village. Full Auto balances the template and optionally equips party heroes."/>
     <string id="PAI_AUTOMATION_OFF" text="Off"/>
     <string id="PAI_AUTOMATION_RECRUIT" text="Recruit"/>
     <string id="PAI_AUTOMATION_UPGRADE" text="Recruit + Upgrade"/>
     <string id="PAI_AUTOMATION_FULL" text="Full Auto"/>
-    <string id="PAI_AUTOMATION_RESULT" text="Party AI: recruited {RECRUITED}, upgraded {UPGRADED}, balanced {BALANCED}, equipped {EQUIPPED}."/>
     <string id="PAI_BUILTIN_STRONGEST" text="Built-in: Strongest v1.5.7"/>
     <string id="PAI_BUILTIN_CULTURE" text="Built-in: {CULTURE} optimal"/>
     <string id="PAI_UI_COPY" text="Copy"/>
@@ -260,15 +259,26 @@
     <string id="PAI_PAUSED_FOOD" text="Paused • 3 days of food or less"/>
     <string id="PAI_RATIO_HINT" text="Lock a ratio to keep it fixed. Other ratios adjust to total 100%."/>
     <string id="PAI_ROUTE_ALL" text="All non-hostile towns outside sieges are eligible."/>
-    <string id="PAI_ROUTE_ALT" text="No other listed town is safe. Other safe towns are temporarily allowed."/>
+    <string id="PAI_ROUTE_ALT" text="No other listed safe town is eligible. Other safe towns are temporarily allowed."/>
     <string id="PAI_ROUTE_LIST" text="Trading is restricted to safe towns on the list."/>
     <string id="PAI_TOWN_ENEMY" text="Hostile town. Avoided while at war."/>
     <string id="PAI_TOWN_OPEN" text="Not hostile or under siege. Eligible for trade."/>
     <string id="PAI_TOWN_SIEGE" text="Under siege. Avoided until the siege ends."/>
     <string id="PAI_TRADE_ALT" text="Alternate route • {GOLD} denars"/>
     <string id="PAI_TRADE_FUNDS" text="Trade funds • {GOLD} denars"/>
-    <string id="PAI_TRADE_HINT" text="{ROUTE} Recruitment and conversion reserve {RESERVE} denars."/>
+    <string id="PAI_TRADE_HINT" text="{PAYOUT} Trade funds: {GOLD}. Available for recruitment, upgrades and conversion: {AVAILABLE} after reserving {RESERVE}. {ROUTE}"/>
     <string id="PAI_TRADE_LOW" text="Low funds • {GOLD} denars"/>
     <string id="PAI_FALLBACK_RETRY" text="Fallback target unavailable • retrying later"/>
+    <string id="PAI_AUTO_EQUIP" text="Auto-equip heroes (Full Auto)"/>
+    <string id="PAI_AUTO_EQUIP_HINT" text="In Full Auto, use unlocked inventory to improve battle gear after settlement visits and loot. Turn off to keep manual loadouts without changing recruitment or upgrades."/>
+    <string id="PAI_EQUIP_OFF" text="Full Auto • Keep gear"/>
+    <string id="PAI_LOCKS_UNAVAILABLE" text="Inventory locks unavailable. Skipped automatic gear changes and item-based upgrades for your party."/>
+    <string id="PAI_DONE_RECRUIT" text="Recruited {COUNT}"/>
+    <string id="PAI_DONE_UPGRADE" text="Upgraded {COUNT}"/>
+    <string id="PAI_DONE_BALANCE" text="Converted {COUNT}"/>
+    <string id="PAI_DONE_EQUIP" text="Gear slots improved: {COUNT}"/>
+    <string id="PAI_TRADE_REPORT" text="Funds {GOLD} • Est. payout {INCOME}"/>
+    <string id="PAI_TRADE_PAYOUT" text="Estimated owner payout: {INCOME} denars. Actual payment depends on the daily settlement."/>
+    <string id="PAI_TRADE_UNKNOWN" text="Payout estimate unavailable."/>
   </strings>
 </base>

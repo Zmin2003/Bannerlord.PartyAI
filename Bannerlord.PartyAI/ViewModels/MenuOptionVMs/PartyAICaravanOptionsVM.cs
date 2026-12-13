@@ -15,7 +15,7 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 
-public class PartyAICaravanOptionsVM : PartyOptionsVMBase
+public class PartyAICaravanOptionsVM : AutomatedPartyOptionsVMBase
 {
     private PartyAIOptionToggleVM _filterSettlementsToggle = null!;
     private string _filteredSettlementsCount = string.Empty;
@@ -35,7 +35,6 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
         }
 
         MaxTroopTierDropdown = new(settings.MaxTroopTier);
-        AutomationLevelDropdown = new(settings.SettlementAutomation);
 
         FilterSettlementsToggle = new(new("{=PAI7L3x9T3p}Filter Trading Settlements"), settings.FilterSettlements, new("{=PAIRrqrDxYm}Prefer listed towns. If no other listed town is safe, allow other safe towns. Clearing the list disables the filter."));
         _filteredSettlements = settings.FilteredSettlements?.Where(s => s?.IsTown == true).Distinct().ToList() ?? new();
@@ -102,9 +101,6 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
     [DataSourceProperty] public string CancelText => GameTexts.FindText("str_cancel").ToString();
     [DataSourceProperty] public string TitleText { get; private set; }
     [DataSourceProperty] public PartyAIMaxTroopTierDropdownVM MaxTroopTierDropdown { get; private set; }
-    [DataSourceProperty] public PartyAIAutomationLevelDropdownVM AutomationLevelDropdown { get; private set; }
-    [DataSourceProperty] public string AutomationLevelText => new TextObject("{=PAI_AUTOMATION_LEVEL}Settlement Automation").ToString();
-    [DataSourceProperty] public HintViewModel AutomationLevelHint => new(new TextObject("{=PAI_AUTOMATION_LEVEL_HINT}Choose what happens automatically after this party enters a town or village. Full Auto also balances the template and equips party heroes from inventory."));
     [DataSourceProperty] public string MaxTroopTierText => new TextObject("{=PAIn4UJJg3a}Max Troop Tier").ToString();
     [DataSourceProperty] public HintViewModel MaxTroopTierHint => new(new TextObject("{=PAIKeTFa2PX}Limits automatic troop upgrades. Existing higher-tier troops may be replaced during conversion."));
 
@@ -162,7 +158,7 @@ public class PartyAICaravanOptionsVM : PartyOptionsVMBase
     protected override void ApplyToSettings()
     {
         Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
-        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem?.Level ?? Settings.SettlementAutomation;
+        ApplyAutomation();
         Settings.FilterSettlements = FilterSettlementsToggle.IsSelected && _filteredSettlements.Count > 0;
         Settings.FilteredSettlements = _filteredSettlements.ToList();
     }

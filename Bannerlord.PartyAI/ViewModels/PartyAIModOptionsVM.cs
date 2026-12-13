@@ -127,7 +127,7 @@ public class PartyAIModOptionsVM : ViewModel
         AutoBattleCommanderToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_BATTLE_COMMANDER}Automatic Battle Commander"),
             SubModule.PartySettingsManager.AutoDelegateBattleCommand,
-            new TextObject("{=PAI_AUTO_BATTLE_COMMANDER_HINT}Automatically hand all player formations to the native tactical AI after deployment. Your character remains under your control, and the battle commander key toggles command at any time."));
+            new TextObject("{=PAI_AUTO_BATTLE_COMMANDER_HINT}Delegate selectable formations after deployment, including new reinforcements. You control your character. Taking a formation back manually keeps it under your control."));
 
         EnhancedBattleAiToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_ENHANCED_BATTLE_AI}Adaptive Field Battle AI"),
@@ -277,7 +277,7 @@ public class PartyAIModOptionsVM : ViewModel
     [DataSourceProperty] public PartyAIMaxPartiesDropdownVM AutoCreateClanPartiesMaxController { get; private set; }
     [DataSourceProperty] public PartyAIMaxCaravansDropdownVM AutoCreateClanCaravansMaxController { get; private set; }
     [DataSourceProperty] public string AutoCaravanLimitText => new TextObject("{=PAI_AUTO_CARAVAN_LIMIT}Caravan Limit").ToString();
-    [DataSourceProperty] public HintViewModel AutoCaravanLimitHint => new(new TextObject("{=PAI_AUTO_CARAVAN_LIMIT_HINT}Maximum number of active player-clan caravans. Max removes the limit."));
+    [DataSourceProperty] public HintViewModel AutoCaravanLimitHint => new(new TextObject("{=PAI_AUTO_CARAVAN_LIMIT_HINT}Maximum number of active caravans you own. Max removes the limit."));
     [DataSourceProperty] public string AutoCaravanGoldReserveText => new TextObject("{=PAI_AUTO_CARAVAN_RESERVE}Keep Gold Reserve").ToString();
     [DataSourceProperty] public string AutoCaravanGoldReserveAmount => _autoCaravanGoldReserve.ToString();
     [DataSourceProperty] public HintViewModel AutoCaravanGoldReserveHint => new(new TextObject("{=PAI_AUTO_CARAVAN_RESERVE_HINT}A caravan is only formed if this much gold remains after paying its creation cost."));

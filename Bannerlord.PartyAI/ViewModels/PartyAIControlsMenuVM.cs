@@ -239,20 +239,21 @@ public class PartyAIControlsMenuVM : ViewModel
             list.Add(Hero.MainHero);
         }
 
-        foreach (Hero hero in Hero.AllAliveHeroes.Where(l => l != null && l != Hero.MainHero && l.CanLeadParty() && SubModule.PartySettingsManager.IsManageable(l) && (!clanOnly || l.Clan == Clan.PlayerClan)).ToList())
+        var manager = SubModule.PartySettingsManager;
+        if (manager is null)
+            return;
+
+        foreach (Hero hero in Hero.AllAliveHeroes)
         {
-            if (showAll || (hero.PartyBelongedTo != null && hero.IsPartyLeader))
-            {
-                if (SubModule.PartySettingsManager.IsLeadingCaravan(hero))
-                {
-                    if (SubModule.PartySettingsManager.ManageCaravans)
-                    {
-                        list.Add(hero);
-                    }
-                    continue;
-                }
+            if (hero == null || hero == Hero.MainHero
+                || (clanOnly && hero.Clan != Clan.PlayerClan && hero.CompanionOf != Clan.PlayerClan))
+                continue;
+
+            // Existing caravan leaders remain visible even when temporarily ineligible to form a party.
+            if (manager.IsCaravanManageable(hero)
+                || (hero.CanLeadParty() && manager.IsHeroManageable(hero)
+                    && (showAll || (hero.PartyBelongedTo != null && hero.IsPartyLeader))))
                 list.Add(hero);
-            }
         }
     }
 

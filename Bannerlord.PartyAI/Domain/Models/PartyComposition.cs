@@ -1,4 +1,5 @@
 ﻿using System.Linq;
+using System.Collections.Generic;
 using TaleWorlds.Core;
 using TaleWorlds.SaveSystem;
 
@@ -43,6 +44,19 @@ public class PartyComposition
         => CompositionPercentages.Allocate(
             FormationTypes.Select(f => this[f]).ToArray(),
             FormationTypes.Select(f => allowed == null || allowed.Contains(f)).ToArray());
+
+    // GetPartyComposition expresses counts as fractions of capacity. Reconstruct the
+    // occupied non-hero roster before apportioning whole units, including rounding ties.
+    internal Dictionary<FormationClass, int> MissingTroops(PartyComposition desired, int capacity)
+    {
+        int[] actual = FormationTypes.Select(f => (int)System.Math.Round(this[f] * capacity)).ToArray();
+        int[] target = CompositionPercentages.Allocate(FormationTypes.Select(f => desired[f]).ToArray(),
+            [true, true, true, true], actual.Sum());
+        var missing = new Dictionary<FormationClass, int>();
+        for (int i = 0; i < FormationTypes.Length; i++)
+            missing[FormationTypes[i]] = target[i] - actual[i];
+        return missing;
+    }
 
     internal void NormalizeRatios()
     {

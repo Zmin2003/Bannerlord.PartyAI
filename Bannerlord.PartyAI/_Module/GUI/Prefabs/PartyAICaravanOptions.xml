@@ -36,6 +36,8 @@
 					</Children>
 				</ListPanel>
 				
+				<PartyAIOptionToggle Parameter.DataSource="{AutoEquipToggle}" />
+
 				<!-- Max Troop Tier -->
 				<ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginBottom="5" MarginLeft="13">
 					<Children>

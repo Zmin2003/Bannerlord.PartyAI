@@ -14,7 +14,7 @@ dotnet run scripts/verify_targets.cs
 echo "==> [3/4] Verifying XML well-formedness, EN/CNs localization parity, and scope guards..."
 python3 scripts/verify_xml_and_l10n.py
 
-echo "==> [4/4] Testing orders, settings copy and locked composition sliders..."
+echo "==> [4/4] Testing orders, settings, composition, command, equipment and caravan budgets..."
 dotnet run --project scripts/RegressionTests -c Release
 
 echo "==> ALL VERIFICATION CHECKS PASSED."

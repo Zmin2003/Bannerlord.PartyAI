@@ -15,10 +15,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
     private const float EnhancedTickInterval = 0.5f;
 
     private readonly PartyAIClanPartySettingsManager? _settings;
-    private readonly Dictionary<Formation, bool> _originalControlStates = new();
-    private readonly Dictionary<Formation, FiringOrder> _fireDisciplineOriginalOrders = new();
-    private bool _autoEnableAttempted;
-    private bool _isDelegated;
+    private readonly Dictionary<Formation, (bool WasAI, FiringOrder Order)> _formations = new();
+    private readonly Dictionary<Formation, FiringOrder> _temporaryOrders = new();
+    private Team? _delegatedTeam;
+    private Agent? _commander;
+    private int _attemptsRemaining = 20;
+    private float _nextAttempt;
     private bool _battleAssessmentShown;
     private float _nextEnhancedTickTime;
     private SmartPlayerTactic? _smartTactic;
@@ -28,103 +30,103 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         _settings = settings;
     }
 
-    public override void OnAfterDeploymentFinished()
-    {
-        TryAutoEnable();
-    }
-
     public override void OnMissionTick(float dt)
     {
-        if (Mission is null)
-        {
+        if (Mission is null || MBCommon.IsPaused)
             return;
-        }
 
-        TryAutoEnable();
+        if (_delegatedTeam != null
+            && (_delegatedTeam != Mission.PlayerTeam || _commander != Mission.MainAgent))
+        {
+            StopDelegation(restoreControl: false);
+        }
 
         if (IsTogglePressed())
         {
-            if (_isDelegated)
+            // A manual decision always wins, including on the first frame after deployment.
+            _attemptsRemaining = 0;
+            if (_delegatedTeam == null)
             {
-                RestorePlayerControl();
+                if (!EnableAiCommand())
+                    DisplayMessage(new TextObject("{=PAI_BATTLE_COMMANDER_UNAVAILABLE}AI command requires completed deployment and a formation under your command."), Colors.Yellow);
+            }
+            else if (_commander?.IsActive() != true)
+            {
+                DisplayMessage(new TextObject("{=PAI_BATTLE_COMMANDER_CANNOT_RESUME}You cannot resume formation command while your character is incapacitated."), Colors.Yellow);
             }
             else
             {
-                EnableAiCommand(showUnavailableMessage: true);
+                StopDelegation(restoreControl: true);
+                DisplayMessage(new TextObject("{=PAI_BATTLE_COMMANDER_DISABLED}You have resumed command of your formations."), Colors.Green);
             }
+            return;
         }
 
-        if (_isDelegated)
+        if (_delegatedTeam == null)
         {
-            TickEnhancedAi();
+            // Team, player agent and order controller can arrive on different ticks.
+            if (_attemptsRemaining > 0 && AutoDelegateBattleCommand && Mission.Mode == MissionMode.Battle
+                && Mission.IsDeploymentFinished && Mission.CurrentTime >= _nextAttempt)
+            {
+                _attemptsRemaining--;
+                _nextAttempt = Mission.CurrentTime + EnhancedTickInterval;
+                if (EnableAiCommand())
+                    _attemptsRemaining = 0;
+            }
+            return;
         }
+
+        if (Mission.Mode != MissionMode.Battle || Mission.CurrentTime < _nextEnhancedTickTime)
+            return;
+
+        _nextEnhancedTickTime = Mission.CurrentTime + EnhancedTickInterval;
+        if (_commander?.IsActive() == true)
+            DelegateNewFormations(_delegatedTeam, _commander);
+        ShowBattleAssessment(_delegatedTeam);
+        TickEnhancedAi(_delegatedTeam);
     }
 
     public override void OnRemoveBehavior()
     {
-        ResetState();
+        StopDelegation(restoreControl: Mission?.Mode == MissionMode.Battle && _commander?.IsActive() == true);
         base.OnRemoveBehavior();
     }
 
     protected override void OnEndMission()
     {
-        ResetState();
+        // Native mission objects are being torn down. No further command writes.
+        ClearState();
         base.OnEndMission();
     }
 
-    private void ResetState()
+    private void ClearState()
     {
-        _originalControlStates.Clear();
-        _fireDisciplineOriginalOrders.Clear();
+        _formations.Clear();
+        _temporaryOrders.Clear();
         _smartTactic = null;
-        _isDelegated = false;
+        _delegatedTeam = null;
+        _commander = null;
     }
 
-    private void TryAutoEnable()
+    private bool EnableAiCommand()
     {
-        if (_autoEnableAttempted
-            || !AutoDelegateBattleCommand
-            || Mission is null
-            || Mission.Mode != MissionMode.Battle
-            || !Mission.IsDeploymentFinished)
-        {
-            return;
-        }
-
-        _autoEnableAttempted = true;
-        EnableAiCommand(showUnavailableMessage: false);
-    }
-
-    private bool EnableAiCommand(bool showUnavailableMessage)
-    {
-        if (!TryGetPlayerTeam(out Team? team) || team is null)
-        {
-            if (showUnavailableMessage)
-            {
-                DisplayMessage(
-                    new TextObject("{=PAI_BATTLE_COMMANDER_UNAVAILABLE}Battle AI command is unavailable in this mission."),
-                    Colors.Yellow);
-            }
-
+        Team? team = Mission?.PlayerTeam;
+        Agent? player = Mission?.MainAgent;
+        if (Mission == null || team?.PlayerOrderController == null || player == null
+            || player.Team != team || !player.IsActive() || !team.HasTeamAi
+            || team.FormationsIncludingEmpty == null
+            || Mission.MissionTeamAIType == Mission.MissionTeamAITypeEnum.NoTeamAI
+            || Mission.IsNavalBattle || Mission.IsNavalRaidBattle)
             return false;
-        }
 
-        _originalControlStates.Clear();
-        _fireDisciplineOriginalOrders.Clear();
-        if (team.FormationsIncludingEmpty is not null)
-        {
-            foreach (Formation formation in team.FormationsIncludingEmpty)
-            {
-                if (formation is not null)
-                {
-                    _originalControlStates[formation] = formation.IsAIControlled;
-                }
-            }
-        }
+        DelegateNewFormations(team, player);
+        if (_formations.Count == 0)
+            return false;
 
-        team.DelegateCommandToAI();
-        _isDelegated = true;
-        EnableSmartCommander(team);
+        _delegatedTeam = team;
+        _commander = player;
+        if (team.IsPlayerGeneral)
+            EnableSmartCommander(team);
         ShowBattleAssessment(team);
 
         TextObject message = new(
@@ -134,60 +136,46 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         return true;
     }
 
-    private bool RestorePlayerControl()
+    private void DelegateNewFormations(Team team, Agent player)
     {
-        Team? playerTeam = Mission?.PlayerTeam;
-        Agent? player = Mission?.MainAgent;
-        if (playerTeam == null
-            || player == null
-            || !player.IsActive())
-        {
-            DisplayMessage(
-                new TextObject("{=PAI_BATTLE_COMMANDER_CANNOT_RESUME}You cannot resume formation command while your character is incapacitated."),
-                Colors.Yellow);
-            return false;
-        }
+        if (team.PlayerOrderController is null || team.FormationsIncludingEmpty is null)
+            return;
 
-        DisableSmartCommander(playerTeam);
-
-        foreach (KeyValuePair<Formation, FiringOrder> state in _fireDisciplineOriginalOrders)
+        // A new wave may populate an empty formation. Never re-delegate one taken back manually.
+        foreach (Formation formation in team.FormationsIncludingEmpty)
         {
-            if (state.Key is not null && state.Key.Team == playerTeam)
-            {
-                state.Key.SetFiringOrder(state.Value);
-            }
-        }
-
-        foreach (KeyValuePair<Formation, bool> state in _originalControlStates)
-        {
-            if (state.Key is null || state.Key.Team != playerTeam)
-            {
+            if (formation == null || formation.Team != team || formation.CountOfUnits <= 0
+                || _formations.ContainsKey(formation)
+                || (formation.PlayerOwner != null && formation.PlayerOwner != player)
+                || !team.PlayerOrderController.IsFormationSelectable(formation))
                 continue;
-            }
 
-            state.Key.SetControlledByAI(state.Value);
+            _formations[formation] = (formation.IsAIControlled, formation.FiringOrder);
+            if (!formation.IsAIControlled)
+                formation.SetControlledByAI(true);
         }
-
-        _originalControlStates.Clear();
-        _fireDisciplineOriginalOrders.Clear();
-        _isDelegated = false;
-        DisplayMessage(
-            new TextObject("{=PAI_BATTLE_COMMANDER_DISABLED}You have resumed command of your formations."),
-            Colors.Green);
-        return true;
     }
 
-    private bool TryGetPlayerTeam(out Team? team)
+    private void StopDelegation(bool restoreControl)
     {
-        team = Mission?.PlayerTeam;
-        return Mission != null
-            && team != null
-            && team.HasTeamAi
-            && Mission.Mode == MissionMode.Battle
-            && Mission.MissionTeamAIType != Mission.MissionTeamAITypeEnum.NoTeamAI
-            && !Mission.IsNavalBattle
-            && !Mission.IsNavalRaidBattle
-            && Mission.IsDeploymentFinished;
+        if (_delegatedTeam == null)
+            return;
+
+        DisableSmartCommander(_delegatedTeam);
+        foreach (var entry in _formations)
+        {
+            Formation formation = entry.Key;
+            if (formation.Team != _delegatedTeam
+                || (formation.PlayerOwner != null && formation.PlayerOwner != _commander))
+                continue;
+
+            bool restoreOrder = HasTemporaryOrder(formation);
+            if (restoreControl && !entry.Value.WasAI && formation.IsAIControlled)
+                formation.SetControlledByAI(false);
+            if (restoreOrder)
+                formation.SetFiringOrder(entry.Value.Order);
+        }
+        ClearState();
     }
 
     private void EnableSmartCommander(Team? team)
@@ -224,40 +212,42 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         _smartTactic = null;
     }
 
-    private void TickEnhancedAi()
+    private void TickEnhancedAi(Team team)
     {
-        Team? playerTeam = Mission?.PlayerTeam;
-        if (_smartTactic == null
-            || playerTeam == null
-            || playerTeam.TeamAI?.IsCurrentTactic(_smartTactic) != true
-            || playerTeam.FormationsIncludingEmpty is null
-            || Mission!.CurrentTime < _nextEnhancedTickTime)
-        {
+        if (_smartTactic == null)
             return;
-        }
 
-        _nextEnhancedTickTime = Mission.CurrentTime + EnhancedTickInterval;
-        foreach (Formation formation in playerTeam.FormationsIncludingEmpty)
+        bool active = _commander?.IsActive() == true && team.TeamAI?.IsCurrentTactic(_smartTactic) == true;
+        foreach (var entry in _formations)
         {
+            Formation formation = entry.Key;
+            if (formation.Team != team || (formation.PlayerOwner != null && formation.PlayerOwner != _commander))
+            {
+                _temporaryOrders.Remove(formation);
+                continue;
+            }
+
+            if (!active || !formation.IsAIControlled || formation.CountOfUnits == 0
+                || formation.CachedClosestEnemyFormation == null || formation.QuerySystem == null
+                || (!formation.QuerySystem.IsRangedFormation && !formation.QuerySystem.IsRangedCavalryFormation))
+            {
+                if (HasTemporaryOrder(formation))
+                    formation.SetFiringOrder(entry.Value.Order);
+                _temporaryOrders.Remove(formation);
+                continue;
+            }
             ApplyFireDiscipline(formation);
         }
     }
 
-    private void ApplyFireDiscipline(Formation? formation)
-    {
-        if (formation == null
-            || formation.CountOfUnits == 0
-            || !formation.IsAIControlled
-            || formation.QuerySystem is null
-            || formation.CachedClosestEnemyFormation is null
-            || (!formation.QuerySystem.IsRangedFormation && !formation.QuerySystem.IsRangedCavalryFormation))
-        {
-            return;
-        }
+    private bool HasTemporaryOrder(Formation formation)
+        => _temporaryOrders.TryGetValue(formation, out FiringOrder order) && formation.FiringOrder == order;
 
+    private void ApplyFireDiscipline(Formation formation)
+    {
         float effectiveRange = formation.QuerySystem.MissileRangeAdjusted;
         float distanceSquared = formation.CachedClosestEnemyFormationDistanceSquared;
-        if (effectiveRange <= 1f
+        if (!BattleDecisions.ValidRatio(effectiveRange) || effectiveRange <= 1f
             || float.IsNaN(distanceSquared)
             || float.IsInfinity(distanceSquared)
             || distanceSquared < 0f)
@@ -272,22 +262,14 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
         if (distance <= openFireDistance
             && formation.FiringOrder != FiringOrder.FiringOrderFireAtWill)
         {
-            RememberFiringOrder(formation);
+            _temporaryOrders[formation] = FiringOrder.FiringOrderFireAtWill;
             formation.SetFiringOrder(FiringOrder.FiringOrderFireAtWill);
         }
         else if (distance >= holdFireDistance
             && formation.FiringOrder != FiringOrder.FiringOrderHoldYourFire)
         {
-            RememberFiringOrder(formation);
+            _temporaryOrders[formation] = FiringOrder.FiringOrderHoldYourFire;
             formation.SetFiringOrder(FiringOrder.FiringOrderHoldYourFire);
-        }
-    }
-
-    private void RememberFiringOrder(Formation formation)
-    {
-        if (!_fireDisciplineOriginalOrders.ContainsKey(formation))
-        {
-            _fireDisciplineOriginalOrders[formation] = formation.FiringOrder;
         }
     }
 
@@ -301,10 +283,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
             return;
         }
 
-        _battleAssessmentShown = true;
         int allies = team.QuerySystem.AllyUnitCount;
         int enemies = team.QuerySystem.EnemyUnitCount;
-        int powerPercent = (int)MathF.Round(team.QuerySystem.TotalPowerRatio * 100f);
+        if (!BattleDecisions.TryEstimate(allies, enemies, team.QuerySystem.TotalPowerRatio, out int powerPercent))
+            return;
+
+        _battleAssessmentShown = true;
 
         TextObject assessment = new(
             "{=PAI_BATTLE_ASSESSMENT}Battle estimate: {ALLY} vs {ENEMY} troops; allied combat power is about {POWER}% of the enemy.");
@@ -345,9 +329,12 @@ internal sealed class BattleAICommanderBehavior : MissionLogic
 
     private string GetKeybindText()
     {
-        return BattleCommanderModifierKey == InputKey.Invalid
-            ? BattleCommanderKey.ToString()
-            : $"{BattleCommanderModifierKey}+{BattleCommanderKey}";
+        return BattleCommanderModifierKey switch
+        {
+            InputKey.Invalid => BattleCommanderKey.ToString(),
+            InputKey.LeftControl => $"Ctrl+{BattleCommanderKey}",
+            _ => $"{BattleCommanderModifierKey}+{BattleCommanderKey}"
+        };
     }
 
     private bool AutoDelegateBattleCommand => _settings?.AutoDelegateBattleCommand ?? true;

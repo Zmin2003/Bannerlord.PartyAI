@@ -167,12 +167,12 @@
     <string id="PAI5AWANWod" text="必须输入数字"/>
     <string id="PAIxE5LIta2" text="微调模板"/>
     <string id="PAI_AUTO_BATTLE_COMMANDER" text="自动战场指挥官"/>
-    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="部署结束后，自动将玩家所有编队交给游戏原生战术 AI 指挥。你仍然亲自控制主角，并可随时使用战场指挥官快捷键切换指挥权。"/>
+    <string id="PAI_AUTO_BATTLE_COMMANDER_HINT" text="部署结束后，AI 接管你可指挥的编队及后续新增编队。主角仍由你操作，手动收回的单个编队不会被再次接管。"/>
     <string id="PAI_BATTLE_COMMANDER_KEY" text="战场指挥官："/>
     <string id="PAI_BATTLE_COMMANDER_KEY_HINT" text="在战斗中切换原生 AI 指挥，并在关闭时恢复此前的编队控制状态。"/>
     <string id="PAI_BATTLE_COMMANDER_ENABLED" text="战场 AI 已接管你的编队，你仍可控制主角。按 {KEYBIND} 收回指挥权。"/>
     <string id="PAI_BATTLE_COMMANDER_DISABLED" text="你已收回编队指挥权。"/>
-    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="此任务中无法使用战场 AI 指挥。"/>
+    <string id="PAI_BATTLE_COMMANDER_UNAVAILABLE" text="当前无法接管，请确认已完成部署且有可指挥的编队。"/>
     <string id="PAI_locked_formation" text="此部队模板未使用该编队类型。"/>
     <string id="PAI_order_stopped_invalid_target" text="{PARTY} 因目标无效，已停止执行“{ORDER}”。"/>
     <string id="PAI_order_stopped_no_valid_targets" text="{PARTY} 因找不到合适目标，已停止执行“{ORDER}”。"/>
@@ -211,17 +211,16 @@
     <string id="PAI_AUTO_ELITE_CARAVANS" text="组建精锐商队"/>
     <string id="PAI_AUTO_ELITE_CARAVANS_HINT" text="使用价格更高、初始护卫更强的精锐商队。"/>
     <string id="PAI_AUTO_CARAVAN_LIMIT" text="商队数量上限"/>
-    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="玩家家族可同时存在的商队上限。选择“上限”表示不设限制。"/>
+    <string id="PAI_AUTO_CARAVAN_LIMIT_HINT" text="你名下正在运行的商队数量上限。选择“上限”表示不设限制。"/>
     <string id="PAI_AUTO_CARAVAN_RESERVE" text="保留金币"/>
     <string id="PAI_AUTO_CARAVAN_RESERVE_HINT" text="只有支付组建费用后仍能保留这些金币时，才会自动建立商队。"/>
-    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} 已在 {SETTLEMENT} 自动组建商队，花费 {COST}{GOLD_ICON}。"/>
+    <string id="PAI_AUTO_CARAVAN_CREATED" text="{HERO} 已在{SETTLEMENT}自动组建商队，花费 {COST} 第纳尔。"/>
     <string id="PAI_AUTOMATION_LEVEL" text="定居点自动化"/>
-    <string id="PAI_AUTOMATION_LEVEL_HINT" text="设置部队进入城市或村庄后自动执行的操作。完全自动还会按模板配兵，并用队伍库存为队内英雄更换更优装备。"/>
+    <string id="PAI_AUTOMATION_LEVEL_HINT" text="设置进城或进村时自动执行的操作。完全自动会按模板配兵，换装可单独关闭。"/>
     <string id="PAI_AUTOMATION_OFF" text="关闭"/>
     <string id="PAI_AUTOMATION_RECRUIT" text="仅招募"/>
     <string id="PAI_AUTOMATION_UPGRADE" text="招募并升级"/>
     <string id="PAI_AUTOMATION_FULL" text="完全自动"/>
-    <string id="PAI_AUTOMATION_RESULT" text="部队 AI：招募 {RECRUITED}，升级 {UPGRADED}，配兵 {BALANCED}，换装 {EQUIPPED}。"/>
     <string id="PAI_BUILTIN_STRONGEST" text="内置：v1.5.7 全阵营最强"/>
     <string id="PAI_BUILTIN_CULTURE" text="内置：{CULTURE} 最优解"/>
     <string id="PAI_UI_COPY" text="复制"/>
@@ -260,15 +259,26 @@
     <string id="PAI_PAUSED_FOOD" text="命令暂停 · 口粮仅够 3 天或更少"/>
     <string id="PAI_RATIO_HINT" text="锁定要保留的比例，调整其余兵种时总计保持 100%。"/>
     <string id="PAI_ROUTE_ALL" text="可前往未被围攻的非敌对城镇。"/>
-    <string id="PAI_ROUTE_ALT" text="名单内暂无其他安全城镇，已临时允许前往名单外的安全城镇。"/>
+    <string id="PAI_ROUTE_ALT" text="名单内暂时没有其他可选的安全城镇，允许临时改道。"/>
     <string id="PAI_ROUTE_LIST" text="仅前往名单中的安全城镇。"/>
     <string id="PAI_TOWN_ENEMY" text="敌对城镇，交战期间暂时避开。"/>
     <string id="PAI_TOWN_OPEN" text="非敌对且未被围攻，可作为贸易目的地。"/>
     <string id="PAI_TOWN_SIEGE" text="正被围攻，解围前暂时避开。"/>
     <string id="PAI_TRADE_ALT" text="临时改道 · {GOLD} 第纳尔"/>
     <string id="PAI_TRADE_FUNDS" text="商队资金 · {GOLD} 第纳尔"/>
-    <string id="PAI_TRADE_HINT" text="{ROUTE}自动招募和兵种转换会预留 {RESERVE} 第纳尔。"/>
-    <string id="PAI_TRADE_LOW" text="资金不足 · {GOLD} 第纳尔"/>
+    <string id="PAI_TRADE_HINT" text="{PAYOUT}周转金 {GOLD}，预留 {RESERVE} 后，可用于招募、升级和转兵的金额为 {AVAILABLE}。{ROUTE}"/>
+    <string id="PAI_TRADE_LOW" text="本金偏低 · {GOLD} 第纳尔"/>
     <string id="PAI_FALLBACK_RETRY" text="后备命令暂无可用目标，稍后重试"/>
+    <string id="PAI_AUTO_EQUIP" text="同伴自动换装（完全自动时）"/>
+    <string id="PAI_AUTO_EQUIP_HINT" text="完全自动时，进城、进村和分配战利品后，用未锁定的库存改善队内英雄的战斗装备。关闭后保留手动搭配，招募和升级照常进行。"/>
+    <string id="PAI_EQUIP_OFF" text="完全自动 · 保留手配装备"/>
+    <string id="PAI_LOCKS_UNAVAILABLE" text="暂时无法读取物品锁定状态，已跳过主队自动换装及需要物品的升级。"/>
+    <string id="PAI_DONE_RECRUIT" text="招募 {COUNT} 人"/>
+    <string id="PAI_DONE_UPGRADE" text="升级 {COUNT} 人"/>
+    <string id="PAI_DONE_BALANCE" text="转兵 {COUNT} 人"/>
+    <string id="PAI_DONE_EQUIP" text="换装 {COUNT} 件"/>
+    <string id="PAI_TRADE_REPORT" text="本金 {GOLD} · 预计分红 {INCOME}"/>
+    <string id="PAI_TRADE_PAYOUT" text="预计分红 {INCOME} 第纳尔，实收以每日结算为准。"/>
+    <string id="PAI_TRADE_UNKNOWN" text="暂时无法估算分红。"/>
   </strings>
 </base>

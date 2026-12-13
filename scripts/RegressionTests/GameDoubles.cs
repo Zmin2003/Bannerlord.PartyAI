@@ -22,7 +22,7 @@ namespace TaleWorlds.CampaignSystem
         public float ElapsedHoursUntilNow => Now.Hours - Hours;
     }
 
-    public class Hero
+    public partial class Hero
     {
         public static Hero MainHero { get; } = new();
         public MobileParty? PartyBelongedTo { get; set; }
@@ -38,7 +38,7 @@ namespace TaleWorlds.CampaignSystem
 
 namespace TaleWorlds.CampaignSystem.Party
 {
-    public class MobileParty : IMapPoint
+    public partial class MobileParty : IMapPoint
     {
         public static MobileParty MainParty { get; } = new() { LeaderHero = Hero.MainHero };
         public Hero? LeaderHero { get; init; }
@@ -75,7 +75,15 @@ namespace TaleWorlds.CampaignSystem.Settlements
 
 namespace TaleWorlds.Localization
 {
-    public class TextObject(string text) { public override string ToString() => text; }
+    public class TextObject(string text)
+    {
+        public TextObject SetTextVariable(string id, object value)
+        {
+            text = text.Replace("{" + id + "}", value.ToString());
+            return this;
+        }
+        public override string ToString() => text;
+    }
 }
 
 namespace TaleWorlds.Core

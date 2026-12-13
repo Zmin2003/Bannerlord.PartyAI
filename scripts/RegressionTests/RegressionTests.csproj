@@ -9,6 +9,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Mod)/Domain/CompositionPercentages.cs" />
+    <Compile Include="$(Mod)/Domain/CaravanBudget.cs" />
+    <Compile Include="$(Mod)/Domain/HeroEquipmentOptimizer.cs" />
+    <Compile Include="$(Mod)/MissionBehaviors/BattleDecisions.cs" />
+    <Compile Include="$(Mod)/MissionBehaviors/BattleAICommanderBehavior.cs" />
     <Compile Include="$(Mod)/Domain/Models/PartyComposition.cs" />
     <Compile Include="$(Mod)/Domain/Models/PartyAiOrder*.cs" />
     <Compile Include="$(Mod)/Models/PartyAiEntitySettings.cs" />

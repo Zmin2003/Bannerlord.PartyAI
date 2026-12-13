@@ -25,59 +25,56 @@ internal static class HeroEquipmentOptimizer
         EquipmentIndex.Weapon3
     ];
 
-    internal static HashSet<string>? GetLockedItemIds(MobileParty? party)
+    internal static bool TryGetLockedItemIds(MobileParty? party, out HashSet<string>? lockedItemIds)
     {
+        lockedItemIds = null;
+        if (party is null)
+            return false;
         if (party != MobileParty.MainParty)
-        {
-            return null;
-        }
+            return true;
 
         IEnumerable<string>? locks = Campaign.Current?
             .GetCampaignBehavior<IViewDataTracker>()?
             .GetInventoryLocks();
         if (locks is null)
-        {
-            return null;
-        }
-
-        return new HashSet<string>(locks, StringComparer.Ordinal);
-    }
-
-    internal static bool IsItemLocked(EquipmentElement element, HashSet<string>? lockedItemIds)
-    {
-        if (lockedItemIds is null || lockedItemIds.Count == 0 || element.Item is null)
-        {
             return false;
-        }
 
-        string key = element.Item.StringId ?? string.Empty;
-        if (element.ItemModifier is not null && !string.IsNullOrEmpty(element.ItemModifier.StringId))
-        {
-            key += element.ItemModifier.StringId;
-        }
-
-        return lockedItemIds.Contains(key);
+        lockedItemIds = new HashSet<string>(locks, StringComparer.Ordinal);
+        return true;
     }
 
-    internal static int OptimizeParty(MobileParty party)
+    internal static bool IsProtected(EquipmentElement element, HashSet<string>? lockedItemIds)
     {
-        if (party?.ItemRoster is null || party.MemberRoster is null)
+        if (element.IsEmpty || element.IsQuestItem || element.Item?.IsTransferable != true)
+            return true;
+        if (lockedItemIds is null)
+            return false;
+
+        string id = element.Item.StringId;
+        if (string.IsNullOrEmpty(id) || lockedItemIds.Contains(id))
+            return true;
+
+        string? modifier = element.ItemModifier?.StringId;
+        return !string.IsNullOrEmpty(modifier) && lockedItemIds.Contains(id + modifier);
+    }
+
+    internal static int OptimizeParty(MobileParty party, HashSet<string>? lockedItemIds)
+    {
+        if (party?.ItemRoster is null || party.MemberRoster is null
+            || (party.LeaderHero?.CompanionOf ?? party.LeaderHero?.Clan) is not Clan clan
+            || (party == MobileParty.MainParty && lockedItemIds is null))
         {
             return 0;
         }
 
-        HashSet<string>? lockedItemIds = GetLockedItemIds(party);
-
-        List<Hero> heroes = new[] { party.LeaderHero }
-            .Concat(party.MemberRoster
-                .GetTroopRoster()
-                .Where(element => element.Character is not null && element.Character.IsHero)
-                .Select(element => element.Character.HeroObject))
-            .Where(hero => hero is not null
-                && hero != Hero.MainHero
-                && hero.BattleEquipment is not null
-                && hero.CanHeroEquipmentBeChanged())
-            .Select(hero => hero!)
+        List<Hero> heroes = party.MemberRoster.GetTroopRoster()
+            .Where(element => element.Number > 0 && element.Character?.IsHero == true)
+            .Select(element => element.Character.HeroObject)
+            .OfType<Hero>()
+            .Where(hero => hero != Hero.MainHero && hero.PartyBelongedTo == party
+                && (hero.Clan == clan || hero.CompanionOf == clan)
+                && hero.IsAlive && hero.IsActive && !hero.IsChild && !hero.IsPrisoner
+                && hero.BattleEquipment is not null && hero.CanHeroEquipmentBeChanged())
             .Distinct()
             .OrderByDescending(hero => hero.Level)
             .ToList();
@@ -110,16 +107,18 @@ internal static class HeroEquipmentOptimizer
         }
 
         EquipmentElement current = equipment[slot];
-        if (!current.IsEmpty
-            && (current.IsQuestItem || current.Item is null || !current.Item.IsTransferable))
+        if (!current.IsEmpty && IsProtected(current, lockedItemIds))
         {
             return false;
         }
 
         // Preserve foot vs mounted role: do not mount a foot companion automatically.
-        if (slot == EquipmentIndex.Horse && current.IsEmpty)
+        if (slot == EquipmentIndex.Horse)
         {
-            return false;
+            EquipmentElement harness = equipment[EquipmentIndex.HorseHarness];
+            if (current.IsEmpty || current.Item?.HorseComponent?.Monster == null
+                || (!harness.IsEmpty && harness.Item?.ArmorComponent is null))
+                return false;
         }
 
         // A horse harness requires an equipped mount with a valid Monster.
@@ -138,33 +137,46 @@ internal static class HeroEquipmentOptimizer
             return false;
         }
 
-        ItemRosterElement? best = party.ItemRoster
-            .Where(element => element.Amount > 0
-                && !element.EquipmentElement.IsEmpty
-                && !element.EquipmentElement.IsQuestItem
-                && element.EquipmentElement.Item is not null
-                && element.EquipmentElement.Item.IsTransferable
-                && !IsItemLocked(element.EquipmentElement, lockedItemIds)
-                && Equipment.IsItemFitsToSlot(slot, element.EquipmentElement.Item)
-                && CanUse(hero, element.EquipmentElement.Item)
-                && IsCompatibleWithRoleAndEquipment(slot, element.EquipmentElement.Item, current, equipment, isMounted))
-            .OrderByDescending(element => Score(element.EquipmentElement, slot))
-            .Select(element => (ItemRosterElement?)element)
-            .FirstOrDefault();
-
-        if (!best.HasValue
-            || Score(best.Value.EquipmentElement, slot) <= Score(current, slot))
+        // Rank on modified stats. A price or tier change alone is not an upgrade.
+        EquipmentElement best = EquipmentElement.Invalid;
+        float bestScore = Score(current, slot, equipment);
+        foreach (ItemRosterElement element in party.ItemRoster)
         {
+            EquipmentElement candidate = element.EquipmentElement;
+            if (element.Amount <= 0 || candidate.Item is null
+                || !Equipment.IsItemFitsToSlot(slot, candidate.Item)
+                || IsProtected(candidate, lockedItemIds) || !CanUse(hero, candidate.Item)
+                || !IsCompatibleWithRoleAndEquipment(slot, candidate.Item, current, equipment, isMounted))
+                continue;
+
+            float score = Score(candidate, slot, equipment);
+            if (score > bestScore && !float.IsInfinity(score))
+            {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+
+        if (best.IsEmpty)
             return false;
-        }
 
-        if (!current.IsEmpty)
+        // Reserve the exact stack (including its modifier) before returning the old item.
+        int index = party.ItemRoster.FindIndexOfElement(best);
+        if (index < 0 || party.ItemRoster.GetElementNumber(index) <= 0)
+            return false;
+
+        party.ItemRoster.AddToCounts(best, -1);
+        try
         {
-            party.ItemRoster.AddToCounts(current, 1);
+            equipment[slot] = best;
         }
-
-        party.ItemRoster.AddToCounts(best.Value.EquipmentElement, -1);
-        equipment[slot] = best.Value.EquipmentElement;
+        catch
+        {
+            party.ItemRoster.AddToCounts(best, 1);
+            throw;
+        }
+        if (!current.IsEmpty)
+            party.ItemRoster.AddToCounts(current, 1);
         return true;
     }
 
@@ -177,22 +189,14 @@ internal static class HeroEquipmentOptimizer
     {
         if (slot == EquipmentIndex.Horse)
         {
-            if (candidate.HorseComponent?.IsMount != true)
+            if (candidate.HorseComponent?.IsMount != true || candidate.HorseComponent.Monster is null)
             {
                 return false;
             }
 
             EquipmentElement harness = equipment[EquipmentIndex.HorseHarness];
-            if (!harness.IsEmpty && harness.Item?.ArmorComponent is not null)
-            {
-                int? mountFamily = candidate.HorseComponent.Monster?.FamilyType;
-                if (!mountFamily.HasValue || mountFamily.Value != harness.Item.ArmorComponent.FamilyType)
-                {
-                    return false;
-                }
-            }
-
-            return true;
+            return harness.IsEmpty
+                || candidate.HorseComponent.Monster.FamilyType == harness.Item?.ArmorComponent?.FamilyType;
         }
 
         if (slot == EquipmentIndex.HorseHarness)
@@ -272,7 +276,7 @@ internal static class HeroEquipmentOptimizer
             || hero.GetSkillValue(item.RelevantSkill) >= item.Difficulty;
     }
 
-    private static float Score(EquipmentElement element, EquipmentIndex slot)
+    private static float Score(EquipmentElement element, EquipmentIndex slot, Equipment equipment)
     {
         if (element.IsEmpty || element.Item is null)
         {
@@ -283,16 +287,13 @@ internal static class HeroEquipmentOptimizer
 
         if (slot == EquipmentIndex.Horse)
         {
-            EquipmentElement noHarness = EquipmentElement.Invalid;
-            int speed = element.GetModifiedMountSpeed(in noHarness);
-            int maneuver = element.GetModifiedMountManeuver(in noHarness);
+            EquipmentElement harness = equipment[EquipmentIndex.HorseHarness];
+            int speed = element.GetModifiedMountSpeed(in harness);
+            int maneuver = element.GetModifiedMountManeuver(in harness);
             int hitPoints = element.GetModifiedMountHitPoints();
-            int charge = element.GetModifiedMountCharge(in noHarness);
+            int charge = element.GetModifiedMountCharge(in harness);
 
-            return (speed * 3f + maneuver * 2f + hitPoints * 0.6f + charge * 1.5f) * 1000f
-                + item.Tierf * 10000f
-                + item.Effectiveness * 100f
-                + element.ItemValue;
+            return speed * 3f + maneuver * 2f + hitPoints * 0.6f + charge * 1.5f;
         }
 
         if (slot >= EquipmentIndex.Weapon0 && slot <= EquipmentIndex.Weapon3)
@@ -300,24 +301,20 @@ internal static class HeroEquipmentOptimizer
             WeaponComponentData? primary = item.PrimaryWeapon;
             if (primary is null)
             {
-                return item.Tierf * 10000f + item.Effectiveness * 100f + element.ItemValue;
+                return item.Effectiveness;
             }
 
             if (primary.IsShield)
             {
                 return element.GetModifiedMaximumHitPointsForUsage(0) * 50f
                     + primary.BodyArmor * 400f
-                    + primary.WeaponLength * 5f
-                    + item.Tierf * 10000f
-                    + element.ItemValue;
+                    + primary.WeaponLength * 5f;
             }
 
             if (primary.IsAmmo)
             {
                 return element.GetModifiedMissileDamageForUsage(0) * 1000f
-                    + element.GetModifiedStackCountForUsage(0) * 150f
-                    + item.Tierf * 10000f
-                    + element.ItemValue;
+                    + element.GetModifiedStackCountForUsage(0) * 150f;
             }
 
             if (primary.IsRangedWeapon || primary.IsBow || primary.IsCrossBow || primary.IsConsumable)
@@ -325,9 +322,7 @@ internal static class HeroEquipmentOptimizer
                 return element.GetModifiedMissileDamageForUsage(0) * 100f
                     + element.GetModifiedMissileSpeedForUsage(0) * 40f
                     + primary.Accuracy * 25f
-                    + element.GetModifiedStackCountForUsage(0) * 60f
-                    + item.Tierf * 10000f
-                    + element.ItemValue;
+                    + element.GetModifiedStackCountForUsage(0) * 60f;
             }
 
             int bestDamage = Math.Max(
@@ -339,12 +334,10 @@ internal static class HeroEquipmentOptimizer
             return bestDamage * 100f
                 + bestSpeed * 40f
                 + element.GetModifiedHandlingForUsage(0) * 20f
-                + primary.WeaponLength * 5f
-                + item.Tierf * 10000f
-                + element.ItemValue;
+                + primary.WeaponLength * 5f;
         }
 
-        float protection = slot switch
+        return slot switch
         {
             EquipmentIndex.Head => element.GetModifiedHeadArmor(),
             EquipmentIndex.Body => element.GetModifiedBodyArmor() + element.GetModifiedArmArmor() * 0.7f + element.GetModifiedLegArmor() * 0.5f,
@@ -354,10 +347,5 @@ internal static class HeroEquipmentOptimizer
             EquipmentIndex.HorseHarness => element.GetModifiedMountBodyArmor(),
             _ => 0f
         };
-
-        return protection * 100000f
-            + item.Tierf * 10000f
-            + item.Effectiveness * 100f
-            + element.ItemValue;
     }
 }

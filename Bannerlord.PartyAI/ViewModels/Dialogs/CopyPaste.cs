@@ -97,6 +97,7 @@ internal sealed class CopyPaste
             {
                 target.MaxTroopTier = _snapshot.MaxTroopTier;
                 target.SettlementAutomation = _snapshot.SettlementAutomation;
+                target.PreserveHeroEquipment = _snapshot.PreserveHeroEquipment;
                 target.AllowRecruitment = _snapshot.AllowRecruitment;
                 target.RecruitFromEnemySettlements = _snapshot.RecruitFromEnemySettlements;
             }

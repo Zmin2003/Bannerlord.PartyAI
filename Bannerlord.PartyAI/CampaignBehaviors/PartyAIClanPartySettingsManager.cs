@@ -300,15 +300,17 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
 
     internal bool AllowCaravanConversion(Hero? hero) => IsCaravanManageable(hero) && AllowTroopConversionForCaravans;
 
+    internal bool HasCaravanSettings(Hero leader) => _caravanSettings.ContainsKey(leader);
+
     internal bool IsCaravanManageable(Hero? hero)
     {
         if (!ManageCaravans) { return false; }
 
         if (hero is null || Hero.MainHero is null || Clan.PlayerClan is null || Hero.MainHero.Equals(hero)) { return false; }
 
-        if (!Clan.PlayerClan.Heroes.Contains(hero)) { return false; }
-
-        return IsLeadingCaravan(hero);
+        return IsLeadingCaravan(hero)
+            && hero.PartyBelongedTo?.CaravanPartyComponent?.Owner == Hero.MainHero
+            && (hero.Clan == Clan.PlayerClan || hero.CompanionOf == Clan.PlayerClan);
     }
 
     internal bool IsGarrisonManageable(Settlement? settlement)

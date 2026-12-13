@@ -12,7 +12,7 @@ using TaleWorlds.Localization;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
 
-public class PartyAIPartyOptionsVM : PartyOptionsVMBase
+public class PartyAIPartyOptionsVM : AutomatedPartyOptionsVMBase
 {
     private int _buyHorsesBudget;
     private PartyAiOrder? _pendingFallbackOrder;
@@ -46,7 +46,6 @@ public class PartyAIPartyOptionsVM : PartyOptionsVMBase
         _autoRecruitmentPercentage = Settings.AutoRecruitmentPercentage;
         _dismissUnwantedTroopsPercentage = Settings.DismissUnwantedTroopsPercentage;
         _patrolRadius = Settings.PatrolRadius;
-        AutomationLevelDropdown = new(Settings.SettlementAutomation);
         ShowAiOptions = Settings.Hero != Hero.MainHero;
 
         if (!ShowAiOptions)
@@ -91,10 +90,7 @@ public class PartyAIPartyOptionsVM : PartyOptionsVMBase
     [DataSourceProperty] public string PatrolRadiusText { get; private set; } = string.Empty;
     [DataSourceProperty] public HintViewModel BuyHorsesBudgetHint => new(new TextObject("{=PAIcyDMxg8t}Horse purchase budget per day."));
     [DataSourceProperty] public PartyAIMaxTroopTierDropdownVM MaxTroopTierDropdown { get; private set; }
-    [DataSourceProperty] public PartyAIAutomationLevelDropdownVM AutomationLevelDropdown { get; private set; }
     [DataSourceProperty] public bool ShowAiOptions { get; private set; }
-    [DataSourceProperty] public string AutomationLevelText => new TextObject("{=PAI_AUTOMATION_LEVEL}Settlement Automation").ToString();
-    [DataSourceProperty] public HintViewModel AutomationLevelHint => new(new TextObject("{=PAI_AUTOMATION_LEVEL_HINT}Choose what happens automatically after this party enters a town or village. Full Auto also balances the template and equips party heroes from inventory."));
     [DataSourceProperty] public string MaxTroopTierText => new TextObject("{=PAIn4UJJg3a}Max Troop Tier").ToString();
     [DataSourceProperty] public HintViewModel MaxTroopTierHint => new(new TextObject("{=PAIKeTFa2PX}Limits automatic troop upgrades. Existing higher-tier troops may be replaced during conversion."));
     [DataSourceProperty] public HintViewModel PatrolRadiusHint => new(new TextObject("{=PAIMaf6ECHe}Patrol distance as a percentage of the default radius."));
@@ -176,7 +172,7 @@ public class PartyAIPartyOptionsVM : PartyOptionsVMBase
         Settings.DismissUnwantedTroops = DismissUnwantedTroopsToggle.IsSelected;
         Settings.MaxTroopTier = MaxTroopTierDropdown.SortOptions.SelectedItem?.Max ?? 0;
         Settings.PatrolRadius = _patrolRadius;
-        Settings.SettlementAutomation = AutomationLevelDropdown.SortOptions.SelectedItem?.Level ?? Settings.SettlementAutomation;
+        ApplyAutomation();
 
         if (CanSetFallback && _pendingFallbackOrder != Settings.FallbackOrder)
         {

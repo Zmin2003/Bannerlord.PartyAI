@@ -58,20 +58,19 @@ internal class RecruitmentCampaignBehaviorPatches
             return false;
         }
 
-        // if we're going to convert the troop anyway, it doesn't matter
-        if (CampaignBehaviors.PartyAITroopRecruiter.IsTroopConversionAllowedForParty(side1Party)
-            && heroSettings.PartyTemplate != null)
+        // Vanilla batch recruitment can bypass RecruitEligibleVolunteers.
+        if (side1Party.IsCaravan)
         {
-            return true;
+            var model = Campaign.Current?.Models?.PartyWageModel;
+            if (model == null || side1Party.LeaderHero == null
+                || !CaravanBudget.CanSpend(side1Party.PartyTradeGold,
+                    model.GetTroopRecruitmentCost(troop, side1Party.LeaderHero).RoundedResultNumber, number))
+                return false;
         }
 
         PartyComposition comp = Recruitment.GetPartyComposition(side1Party.Party, heroSettings);
-        if (!Recruitment.ShouldRecruit(comp, heroSettings, troop, side1Party.Party))
-        {
-            return false;
-        }
-
-        return true;
+        return Recruitment.ShouldRecruit(comp, heroSettings, troop, side1Party.Party,
+            allowConversionFallback: true);
     }
 
     private static bool RecruitVolunteersFromNotablePrefix(

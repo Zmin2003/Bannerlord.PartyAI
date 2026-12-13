@@ -21,7 +21,8 @@ internal class CaravansCampaignBehaviorPatches
     private static void GetTradeScoreForTownPostfix(ref float __result, MobileParty caravanParty, Town town, CampaignTime lastHomeVisitTimeOfCaravan, float caravanFullness, bool distanceCut)
     {
         if (SubModule.PartySettingsManager is null
-            || caravanParty?.LeaderHero is not Hero leader
+            || caravanParty?.IsCaravan != true || caravanParty.LeaderHero is not Hero leader
+            || leader.PartyBelongedTo != caravanParty
             || town?.Settlement is not Settlement settlement
             || !SubModule.PartySettingsManager.IsCaravanManageable(leader))
         {
@@ -59,6 +60,9 @@ internal class CaravansCampaignBehaviorPatches
     internal static bool HasSafeAlternative(MobileParty caravanParty, PartyAiEntitySettings settings)
         => settings.FilteredSettlements?.Any(candidate =>
             candidate?.IsTown == true && candidate != caravanParty.CurrentSettlement
+            && caravanParty.NavigationCapability != MobileParty.NavigationType.None
+            && (caravanParty.HasLandNavigationCapability
+                || (caravanParty.HasNavalNavigationCapability && candidate.HasPort))
             && !IsUnsafeForCaravan(caravanParty, candidate)) == true;
 
     internal static bool IsUnsafeForCaravan(MobileParty? caravanParty, Settlement settlement)
