@@ -26,7 +26,8 @@ public class PartyAISortDropdownVM : ViewModel
         Type,
         Troops,
         Army,
-        Template
+        Template,
+        Attention
     }
 
     public static PartySortType SortType = PartySortType.Clan;
@@ -62,6 +63,8 @@ public class PartyAISortDropdownVM : ViewModel
         SortOptions.AddItem(new PartyAISortSelectorItemVM(new TextObject("{=5k4dxUEJ}Troops"), PartySortType.Troops));
         SortOptions.AddItem(new PartyAISortSelectorItemVM(new TextObject("{=j12VrGKz}Army"), PartySortType.Army));
         SortOptions.AddItem(new PartyAISortSelectorItemVM(new TextObject("{=PAIrkbpwijb}Template"), PartySortType.Template));
+
+        SortOptions.AddItem(new PartyAISortSelectorItemVM(new TextObject("{=PAI_ATTENTION}Needs attention"), PartySortType.Attention));
 
         int i = 0;
         foreach (PartyAISortSelectorItemVM s in SortOptions.ItemList)

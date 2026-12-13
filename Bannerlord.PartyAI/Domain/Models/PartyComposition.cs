@@ -39,6 +39,25 @@ public class PartyComposition
     {
     }
 
+    internal int[] Percentages(FormationClass[]? allowed = null)
+        => CompositionPercentages.Allocate(
+            FormationTypes.Select(f => this[f]).ToArray(),
+            FormationTypes.Select(f => allowed == null || allowed.Contains(f)).ToArray());
+
+    internal void NormalizeRatios()
+    {
+        // Older slider dialogs allowed partial or overallocated target ratios.
+        // Leave valid fractional presets alone, including exact thirds.
+        if (FormationTypes.All(f => this[f] >= 0f && this[f] <= 1f)
+            && System.Math.Abs(GetTotal() - 1f) < 0.00001f) return;
+
+        var percentages = Percentages();
+        for (int i = 0; i < FormationTypes.Length; i++)
+        {
+            this[FormationTypes[i]] = percentages[i] / 100f;
+        }
+    }
+
     public void Scale(float scalar)
     {
         Infantry *= scalar;
@@ -65,6 +84,8 @@ public class PartyComposition
                 .Distinct()
                 .ToArray();
 
+        formationTypes = FormationTypes.Where(formationTypes.Contains).ToArray();
+        if (formationTypes.Length == 0) formationTypes = FormationTypes;
         ClearUnusedFormations(formationTypes);
     }
 

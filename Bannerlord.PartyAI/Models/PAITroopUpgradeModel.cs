@@ -14,12 +14,12 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 {
     public override bool DoesPartyHaveRequiredItemsForUpgrade(PartyBase party, CharacterObject upgradeTarget)
     {
-        if (party is null || (Hero.MainHero is not null && Hero.MainHero.Equals(party.Owner)))
+        if (party is null || !IsPartyManaged(party) || (Hero.MainHero is not null && Hero.MainHero.Equals(party.Owner)))
         {
             return BaseModel.DoesPartyHaveRequiredItemsForUpgrade(party, upgradeTarget);
         }
 
-        // let AI always upgrade regardless of items
+        // Only managed AI parties receive the mod’s item exemption.
         return true;
     }
 
@@ -39,7 +39,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
             || upgradeTargetIndex < 0
             || upgradeTargetIndex >= troop.UpgradeTargets.Length)
         {
-            return 0.00001f;
+            return 0f;
         }
 
         CharacterObject? upgradeTarget = troop.UpgradeTargets[upgradeTargetIndex];
@@ -60,7 +60,7 @@ internal class PAITroopUpgradeModel : PartyTroopUpgradeModel
 
         PartyComposition comp = Recruitment.GetPartyComposition(party, heroSettings, troop);
 
-        if (heroSettings.MaxTroopTier > 0 && troop.Tier >= heroSettings.MaxTroopTier)
+        if (heroSettings.MaxTroopTier > 0 && upgradeTarget.Tier > heroSettings.MaxTroopTier)
         {
             return 0f;
         }

@@ -1,6 +1,8 @@
 using Bannerlord.PartyAI.Models;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Localization;
+using TaleWorlds.Core.ViewModelCollection.Information;
+using TaleWorlds.Library;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuItemVMs;
 
@@ -11,9 +13,12 @@ public sealed class PartyAIControlsMenuPlayerVM : PartyAIControlsMenuPartyVM
     {
     }
 
-    public override bool CanEditOrders => false;
-    public override bool CanShowLocationOfHero => false;
+    [DataSourceProperty] public override bool CanEditOrders => false;
+    [DataSourceProperty] public override bool CanShowLocationOfHero => false;
 
+    [DataSourceProperty] public override HintViewModel StatusHint => new(new TextObject("{=PAI_AUTOMATION_LEVEL_HINT}Choose what happens automatically after this party enters a town or village. Full Auto also balances the template and equips party heroes from inventory."));
+
+    [DataSourceProperty]
     public override string ActiveOrder
     {
         get

@@ -7,7 +7,7 @@
   <Window>
 	<Widget DataSource="*DataSource" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" HorizontalAlignment="Center" VerticalAlignment="Center" Sprite="BlankWhiteSquare_9" Color="#000000FF" AlphaFactor="0.75">
 	  <Children>
-		<DimensionSyncWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="560" DimensionToSync="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" WidgetToCopyHeightFrom="SlidersWindowInnerPanel">
+		<DimensionSyncWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="625" DimensionToSync="Vertical" HorizontalAlignment="Center" VerticalAlignment="Center" WidgetToCopyHeightFrom="SlidersWindowInnerPanel">
 		  <Children>
 			<Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
 			  <Children>
@@ -46,7 +46,7 @@
 						  </Children>
 						</SliderWidget>
 
-						<RichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Popup.Description.Text" MaxHeight="35" MinHeight="35" SuggestedWidth="50" MarginLeft="30" Text="@Percentage" />
+						<RichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="CoverChildren" VerticalAlignment="Center" Brush="Popup.Description.Text" MaxHeight="35" MinHeight="35" SuggestedWidth="110" MarginLeft="30" Text="@Percentage" />
 
 						<!-- Manually Pick Value -->
 						<ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="35" SuggestedHeight="35" VerticalAlignment="Center" UpdateChildrenStates="true" Command.Click='ManuallyPickValue'>
@@ -58,7 +58,6 @@
 					  </Children>
 					</ListPanel>
 
-					<TutorialHighlightItemBrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="TutorialHighlightBrush" IsHighlightEnabled="@IsWeightHighlightActive" IsVisible="false" />
 
 				  </Children>
 				</Widget>

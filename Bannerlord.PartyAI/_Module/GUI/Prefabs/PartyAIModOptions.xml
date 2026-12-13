@@ -61,7 +61,7 @@
 				<!-- Troop Conversion Toggles -->
 				<ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom" MarginBottom="10">
 					<Children>
-						<PartyAIOptionToggle Parameter.DataSource="{AllowTroopConversionToggle}" MarginLeft="10" />
+						<PartyAIOptionToggle Parameter.DataSource="{AllowTroopConversionToggle}" />
 						<PartyAIOptionToggle Parameter.DataSource="{AllowTroopConversionForCaravansToggle}" />
 						<PartyAIOptionToggle Parameter.DataSource="{AllowTroopConversionForGarrisonsToggle}" />
 					</Children>
@@ -75,13 +75,13 @@
 				</TextWidget>
 
 				<!-- Management Toggles -->
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
+				<ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight">
 					<Children>
 						<PartyAIOptionToggle Parameter.DataSource="{ManageCaravansToggle}" MarginLeft="10" />
-						<PartyAIOptionToggle Parameter.DataSource="{ManageKingdomPartiesToggle}" MarginLeft="48"  />
+						<PartyAIOptionToggle Parameter.DataSource="{ManageKingdomPartiesToggle}" />
 					</Children>
 				</ListPanel>
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginBottom="30">
+				<ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginBottom="30">
 					<Children>
 						<PartyAIOptionToggle Parameter.DataSource="{ManageClanGarrisonsToggle}" MarginLeft="10" />
 						<PartyAIOptionToggle Parameter.DataSource="{ManageKingdomGarrisonsToggle}" />
@@ -92,7 +92,7 @@
 				<TextWidget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Brush="PartyAI.Menu.PartyRowText" VerticalAlignment="Center" Brush.TextHorizontalAlignment="Left" MarginLeft="14" Text="@AITweaksHeader" />
 
 				<!-- AI Tweaks Toggles -->
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginBottom="5">
+				<ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="HorizontalLeftToRight" MarginBottom="5">
 					<Children>
 						<PartyAIOptionToggle Parameter.DataSource="{AggressivePatrolsToggle}" MarginLeft="10" />
 					</Children>
@@ -182,7 +182,7 @@
 								<HintWidget DataSource="{AutoCreateClanPartiesMaxHint}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" IsDisabled="false" />
 							</Children>
 						</TextWidget>
-						<PartyAIDropdown Parameter.DataSource="{AutoCreateClanPartiesMaxController}" WidthSizePolicy="Fixed" SuggestedWidth="45" UpdateChildrenStates='true' MarginLeft="25" VerticalAlignment="Center" />
+						<PartyAIDropdown Parameter.DataSource="{AutoCreateClanPartiesMaxController}" WidthSizePolicy="Fixed" SuggestedWidth="100" UpdateChildrenStates='true' MarginLeft="25" VerticalAlignment="Center" />
 					</Children>
 				</ListPanel>
 				

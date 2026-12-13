@@ -63,7 +63,7 @@ public abstract class PartyOrderBehaviorBase : CampaignBehaviorBase
             return false;
         }
 
-        if (party is null || party.GetNumDaysForFoodToLast() <= 3)
+        if (party?.Party is null || party.MapEvent != null || party.GetNumDaysForFoodToLast() <= 3)
         {
             settings = null;
             order = null;

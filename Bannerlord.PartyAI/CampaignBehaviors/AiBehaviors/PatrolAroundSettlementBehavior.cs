@@ -38,7 +38,7 @@ internal class PatrolAroundSettlementBehavior : PartyOrderBehaviorBase
         if (!TryNavigateToSettlement(party, targetSettlement, AiBehavior.PatrolAroundPoint, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            settings.ClearOrder();
+            settings.ClearOrder(targetUnavailable: true);
             return;
         }
     }

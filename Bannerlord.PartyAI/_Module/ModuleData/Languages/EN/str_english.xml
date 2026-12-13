@@ -39,17 +39,17 @@
     <string id="PAIhmt3dhI6" text="For Lords"/>
     <string id="PAIlflf9B0n" text="Allows troop conversion for lord parties. This setting is no longer required to manage lord party troop composition. Use the recruitment order to make sure your parties recruit the troops you want."/>
     <string id="PAIIraDmoi5" text="For Caravans"/>
-    <string id="PAIr7ucbc6X" text="Allows troop conversion for caravans. At present this setting is necessary to manage caravan troop composition."/>
+    <string id="PAIr7ucbc6X" text="Allow caravan guards to convert to template troops using trade funds above the reserve."/>
     <string id="PAIxcNer6Hm" text="For Garrisons"/>
     <string id="PAIc99C3VmP" text="Allows troop conversion for garrisons. At present this setting is necessary to manage garrison troop composition."/>
     <string id="PAIFQeuWjXA" text="Clan Garrisons"/>
     <string id="PAI68ZMWYZS" text="Caravans"/>
-    <string id="PAIlZXTnEd8" text="Manage caravans for your clan. Caravan settings are saved separately from regular party settings, so you can have heroes with both. In order to manage their troops properly, the mod needs to have troop conversion enabled for caravans."/>
+    <string id="PAIlZXTnEd8" text="Manage caravan templates and trade routes separately from lord parties. Automatic caravan creation requires this setting."/>
     <string id="PAIeJ3goSqx" text="Kingdom Parties"/>
     <string id="PAI8l5Lt9g3" text="If you are the ruler of your kingdom, manage parties for the entire kingdom instead of just your clan."/>
     <string id="PAIGJEcA4MB" text="Kingdom Garrisons"/>
     <string id="PAI9BPfqnUx" text="Aggressive Patrols"/>
-    <string id="PAIFxvrVYlD" text="If enabled, all AI patrols will attack any parties that come in range if they can catch them. Amends the 'Patrolling around X' AI behavior to include searching for targets--normally they wander aimlessly and don't attack anything. This is applied across the board, so you may not want to enable it until you're in the vassal/kingdom stage so there'll be more bandits."/>
+    <string id="PAIFxvrVYlD" text="Managed lord parties on patrol may pursue nearby enemies they can catch."/>
     <string id="PAIsUcGJNnV" text="Auto Create Clan Parties"/>
     <string id="PAIurMNhxmp" text="Automatically create clan parties for heroes that are available. Parties will not be created for heroes that are in your party."/>
     <string id="PAIQNbMherW" text="Keybind to open this control panel. If you lock yourself out with a broken key combo, use partyai.open in the console to get back here and fix it."/>
@@ -78,7 +78,6 @@
     <string id="PAIY2tmN6Vq" text="Copy settings from one party to another. Select the checkbox next to a party and press CTRL-C or this button."/>
     <string id="PAIlmndQPWI" text="Paste settings from one party to another. After copying, select the checkboxes next to all parties you want to paste to and press CTRL-V or this button."/>
     <string id="PAImg9cMpVB" text="Cancel Copy/Paste operation"/>
-    <string id="PAIQlzQNwtn" text="Select All"/>
     <string id="PAIe2AmH8ga" text="Party AI Controls"/>
     <string id="PAIVTBDYD5s" text="Create Template"/>
     <string id="PAR1D0VvXKZ" text="Delete Template"/>
@@ -94,19 +93,13 @@
     <string id="PAIC76hjKpD" text="Edit Caravan Options for {HERO}'s party"/>
     <string id="PAI2mEbIPHQ" text="Edit Caravan Options"/>
     <string id="PAI7L3x9T3p" text="Filter Trading Settlements"/>
-    <string id="PAIRrqrDxYm" text="The caravan will only visit settlements in this list."/>
+    <string id="PAIRrqrDxYm" text="Prefer listed towns. If no other listed town is safe, allow other safe towns. Clearing the list disables the filter."/>
     <string id="PAIjkqd24XT" text=" - Selected: "/>
     <string id="PAIn4UJJg3a" text="Max Troop Tier"/>
-    <string id="PAIKeTFa2PX" text="Maximum troop tier to upgrade troops to. If you lower this setting while there are higher tier troops in the party, they will be downgraded."/>
+    <string id="PAIKeTFa2PX" text="Limits automatic troop upgrades. Existing higher-tier troops may be replaced during conversion."/>
     <string id="PAIr1WS36dp" text="Settlements to Visit"/>
-    <string id="PAImajjVs8d" text="north"/>
-    <string id="PAISzVDwcWu" text="south"/>
-    <string id="PAIHQQPyo2M" text="east"/>
-    <string id="PAIWGp1Ti1N" text="west"/>
-    <string id="PAI7v81Hher" text="Currently {DIRECTION} of you."/>
     <string id="PAI5VM6usUh" text="Edit Garrison Options for {SETTLEMENT}"/>
     <string id="PAIy61wxVLV" text="Edit Garrison Options"/>
-    <string id="PAITKllkp3Y" text=" of max party size"/>
     <string id="PAIANrHs1Zb" text="Edit Party Options for {HERO}'s party"/>
     <string id="PAIgiGgAlAm" text="Edit Party Options"/>
     <string id="PAIJB8EuhJN" text="May Besiege"/>
@@ -114,19 +107,17 @@
     <string id="PAIv3zQDvLn" text="May Take Lords Prisoner"/>
     <string id="PAIgE8T3Qxh" text="Allow this party to take enemy lords prisoner after battle. If disabled, parties will release captured lords."/>
     <string id="PAIBMzCXm1l" text="May Recruit Troops"/>
-    <string id="PAIhSoz6d1X" text="Allow this party to recruit troops. If you disable this setting, you will have to supply the party with troops manually. If you do not, you can expect the AI to behave stupidly."/>
+    <string id="PAIhSoz6d1X" text="Allow automatic recruitment. Disable this to supply troops manually."/>
     <string id="PAIWXzJxqgi" text="Buy Horses"/>
     <string id="PAIK3xNilPb" text="Buy enough horses to mount your troops on foot in order to increase movement speed. If you set the budget to zero, this will still prevent unncessary selling of horses. Please note that some horse types do not count towards the speed bonus, like Sumpter Horses in native. This feature won't treat a horse as providing a speed bonus unless the game treats it that way in native or whatever overhaul you play."/>
-    <string id="PAIpTraw5lq" text="Recruit when below "/>
-    <string id="PAIMah8wd6z" text="Automatically set an order to go recruiting when party is below X% of it's max party size. The order will only be added if there is not an existing order to recruit troops in the queue."/>
+    <string id="PAIpTraw5lq" text="Recruit below"/>
+    <string id="PAIMah8wd6z" text="When below this share of party capacity, recruit before resuming other orders. Existing recruitment orders are not duplicated."/>
     <string id="PAIcyDMxg8t" text="Horse purchase budget per day."/>
     <string id="PAIqGqAFj9G" text="Fallback Order: "/>
-    <string id="PAIDJ1aQnLC" text="Order to issue when the party is not in an army and has no current order."/>
+    <string id="PAIDJ1aQnLC" text="Used when the queue is empty and the party is outside an army. A new order takes priority."/>
     <string id="PAIn8Kp9KPp" text="Enter Automatic Recruitment Percentage"/>
     <string id="PAIdpT9SuVN" text="Party will go on a recruitment run when under this percentage of its maximum troops."/>
     <string id="PAIXIv9UgAt" text="Change"/>
-    <string id="PAIIAZIrPw0" text="These values are not useful for caravans unless you enable troop conversion in the mod options."/>
-    <string id="PAIQAHEYKZ2" text="Templates are not useful for caravans unless you enable troop conversion in the mod options."/>
     <string id="PATZD6SvrZr" text="No Template"/>
     <string id="PAI8qha4sZa" text="This hero is an army leader. Orders given to their party will apply to their entire army."/>
     <string id="PAIQnwbXcqc" text="Options"/>
@@ -154,11 +145,10 @@
     <string id="PAIgXDbzpdD" text="Besiege a settlement"/>
     <string id="PAIzxQXNul8" text="The party or army will besiege the target settlement. The order will be cleared upon capturing the city or by the attacking army being defeated."/>
     <string id="PAIgNGL6W5j" text="Defend a settlement"/>
-    <string id="PAITZmUFJSB" text="Stay in the garrison of the settlement. The party may make occassional visits to other settlements for food if there is not enough food in the settlement to buy."/>
+    <string id="PAITZmUFJSB" text="Defend a town or castle and make supply trips when needed."/>
     <string id="PAIEv0gLuYi" text="Select which settings you would like to copy."/>
-    <string id="PAIZZEi6e9F" text="You may select more than one option."/>
+    <string id="PAIZZEi6e9F" text="Select one or more settings. Orders can only be pasted to eligible AI-led parties."/>
     <string id="PAI42PrfM04" text="Party Composition"/>
-    <string id="PAI6XKZojTt" text="Order"/>
     <string id="PAI0HrENRV2" text="Select which template to delete"/>
     <string id="PAGIUuSgSnB" text="Are you sure you want to delete the template {TEMPLATE}?"/>
     <string id="PABrUnTTy9r" text="Troops in Template '{TEMPLATE}'"/>
@@ -198,10 +188,10 @@
     <string id="PAIhtLyrJ96" text="Patrol Radius: {PERCENTAGE}%"/>
     <string id="PAIi6it5mnL" text="Enter Dismiss Unwanted Troops Percentage"/>
     <string id="PAIkYqZ80Dt" text="Value must be greater than {MINVALUE}"/>
-    <string id="PAIMaf6ECHe" text="Change radius for patrol orders. Adjust it until it produces the result you want. The percentage is relative to the default radius."/>
-    <string id="PAIQVkiTiSf" text="Dismiss unwanted troops when above "/>
+    <string id="PAIMaf6ECHe" text="Patrol distance as a percentage of the default radius."/>
+    <string id="PAIQVkiTiSf" text="Dismiss excess troops above"/>
     <string id="PAIRCSZxGNl" text="Allow this party to take troops from your garrisons."/>
-    <string id="PAIrFBBz1kW" text="Dismiss troops that do not fit the party template or the chosen composition percentages. This only happens above the specified party-size percentage so the party does not leave itself vulnerable."/>
+    <string id="PAIrFBBz1kW" text="Dismiss troops outside the template or target ratios only while above this share of party capacity."/>
     <string id="PAItU2CGhot" text="The party starts dismissing troops that do not fit its template once it exceeds this percentage of its maximum size."/>
     <string id="PAIu0g5Z5Yk" text="Allow this party to recruit troops from enemy settlements. This can help parties operating behind enemy lines, but is risky."/>
     <string id="PAIY2oX1c1Y" text="Recruit From Enemy Settlements"/>
@@ -240,13 +230,45 @@
     <string id="PAI_UI_EMPTY_TITLE" text="No manageable parties or garrisons"/>
     <string id="PAI_UI_EMPTY_TEXT" text="Create a clan party, enable caravan management, or enable garrison management to manage it here."/>
     <string id="PAI_UI_COLUMN_NAME" text="Party / Garrison"/>
-    <string id="PAI_UI_COLUMN_STRENGTH" text="Strength"/>
-    <string id="PAI_UI_COLUMN_COMPOSITION" text="Composition"/>
+    <string id="PAI_UI_COLUMN_STRENGTH" text="Troops"/>
+    <string id="PAI_UI_COLUMN_COMPOSITION" text="Target composition"/>
     <string id="PAI_UI_COLUMN_TEMPLATE" text="Template"/>
     <string id="PAI_UI_COLUMN_STATUS" text="Order / Status"/>
     <string id="PAI_UI_COPY_IDLE" text="Select one row to copy its settings."/>
     <string id="PAI_UI_COPY_READY" text="One source selected. Copy to continue."/>
     <string id="PAI_UI_PASTE_IDLE" text="Copied from {SOURCE}. Select one or more compatible targets."/>
-    <string id="PAI_UI_PASTE_READY" text="Copied from {SOURCE}. {COUNT} target(s) selected."/>
+    <string id="PAI_UI_PASTE_READY" text="Copied from {SOURCE}. {COUNT} selected."/>
+    <string id="PAI_ATTENTION" text="Needs attention"/>
+    <string id="PAI_BUSY" text="In battle"/>
+    <string id="PAI_CLEAR_CONFIRM" text="Clear the current order and all queued orders?"/>
+    <string id="PAI_COPY_FALLBACK" text="Fallback Order"/>
+    <string id="PAI_COPY_IDLE" text="Replace the fallback order. None clears it."/>
+    <string id="PAI_COPY_OPTIONS" text="Copy shared options only. Orders, templates and ratios are separate."/>
+    <string id="PAI_COPY_QUEUE" text="Replace current and queued orders. An empty queue clears the destination queue."/>
+    <string id="PAI_COPY_RATIO" text="Match troop ratios to the destination template."/>
+    <string id="PAI_COPY_TEMPLATE" text="Replace the template, keeping compatible ratios. No Template removes the destination template."/>
+    <string id="PAI_FALLBACK_ACTIVE" text="Fallback • {ORDER}"/>
+    <string id="PAI_FALLBACK_LINE" text="When idle • {ORDER}"/>
+    <string id="PAI_GARRISON_MAX" text="Garrison • No tier limit"/>
+    <string id="PAI_GARRISON_SIEGE" text="Under siege"/>
+    <string id="PAI_GARRISON_TIER" text="Garrison • Tier limit {TIER}"/>
+    <string id="PAI_NEXT_ORDER" text="Next • {ORDER} ({COUNT} queued)"/>
+    <string id="PAI_NO_COPY_TARGET" text="No compatible destination. Copy requires two rows of the same type."/>
+    <string id="PAI_NO_PARTY" text="Not leading a party"/>
+    <string id="PAI_NO_TARGETS" text="No valid targets are available for this order."/>
+    <string id="PAI_ORDER_CURRENT" text="Current • {ORDER}"/>
+    <string id="PAI_PAUSED_FOOD" text="Paused • 3 days of food or less"/>
+    <string id="PAI_RATIO_HINT" text="Lock a ratio to keep it fixed. Other ratios adjust to total 100%."/>
+    <string id="PAI_ROUTE_ALL" text="All non-hostile towns outside sieges are eligible."/>
+    <string id="PAI_ROUTE_ALT" text="No other listed town is safe. Other safe towns are temporarily allowed."/>
+    <string id="PAI_ROUTE_LIST" text="Trading is restricted to safe towns on the list."/>
+    <string id="PAI_TOWN_ENEMY" text="Hostile town. Avoided while at war."/>
+    <string id="PAI_TOWN_OPEN" text="Not hostile or under siege. Eligible for trade."/>
+    <string id="PAI_TOWN_SIEGE" text="Under siege. Avoided until the siege ends."/>
+    <string id="PAI_TRADE_ALT" text="Alternate route • {GOLD} denars"/>
+    <string id="PAI_TRADE_FUNDS" text="Trade funds • {GOLD} denars"/>
+    <string id="PAI_TRADE_HINT" text="{ROUTE} Recruitment and conversion reserve {RESERVE} denars."/>
+    <string id="PAI_TRADE_LOW" text="Low funds • {GOLD} denars"/>
+    <string id="PAI_FALLBACK_RETRY" text="Fallback target unavailable • retrying later"/>
   </strings>
 </base>

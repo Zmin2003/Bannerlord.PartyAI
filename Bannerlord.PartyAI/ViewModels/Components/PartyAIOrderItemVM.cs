@@ -16,7 +16,10 @@ public class PartyAIOrderItemVM : ViewModel
     public PartyAIOrderItemVM(PartyAiOrder order, PartyAiEntitySettings settings, Action refreshCallback)
     {
         _order = order;
-        OrderType = OrderVerbalizer.GetCommandText(order).ToString();
+        var command = OrderVerbalizer.GetCommandText(order);
+        OrderType = settings.Order == order
+            ? new TextObject("{=PAI_ORDER_CURRENT}Current • {ORDER}").SetTextVariable("ORDER", command).ToString()
+            : command.ToString();
         _settings = settings;
         // A deserialized settings object can hold a null queue; the
         // CanMoveDown/DeleteOrder/MoveUp/MoveDown paths all read it.
@@ -26,13 +29,23 @@ public class PartyAIOrderItemVM : ViewModel
 
     [DataSourceProperty] public string OrderType { get; set; }
     [DataSourceProperty] public bool IsEnabled => _order != null && _order.Behavior != PartyAiOrderType.None;
-    [DataSourceProperty] public bool CanMoveUp => IsEnabled && _settings.Order != _order;
-    [DataSourceProperty] public bool CanMoveDown => IsEnabled && (_settings.OrderQueue.Count - 1 > _settings.OrderQueue.IndexOf(_order) || (_settings.Order == _order && _settings.OrderQueue.Count > 0));
+    [DataSourceProperty] public bool CanMoveUp => IsEnabled && _settings.OrderQueue.Contains(_order);
+    [DataSourceProperty]
+    public bool CanMoveDown
+    {
+        get
+        {
+            if (!IsEnabled) return false;
+            if (_settings.Order == _order) return _settings.OrderQueue.Count > 0;
+            int index = _settings.OrderQueue.IndexOf(_order);
+            return index >= 0 && index + 1 < _settings.OrderQueue.Count;
+        }
+    }
 
     public void DeleteOrder()
     {
         string title = new TextObject("{=PAIv8ekJ4gs}Are you sure?").ToString();
-        InformationManager.ShowInquiry(new(title, string.Empty, true, true, GameTexts.FindText("str_yes").ToString(), GameTexts.FindText("str_cancel").ToString(), () =>
+        InformationManager.ShowInquiry(new(title, OrderType, true, true, GameTexts.FindText("str_yes").ToString(), GameTexts.FindText("str_cancel").ToString(), () =>
         {
             if (_settings.Order == _order)
             {
@@ -75,6 +88,7 @@ public class PartyAIOrderItemVM : ViewModel
 
     public void MoveDown()
     {
+        if (!CanMoveDown) return;
         if (_settings.Order == _order)
         {
             _settings.ClearOrder();

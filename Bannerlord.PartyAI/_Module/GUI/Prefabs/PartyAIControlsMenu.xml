@@ -34,15 +34,21 @@
             <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="225" MarginRight="12" StackLayout.LayoutMethod="HorizontalLeftToRight">
               <Children>
                 <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="32" SuggestedHeight="32" VerticalAlignment="Center" Brush="SPOptions.Checkbox.Empty.Button" ButtonType="Toggle" IsSelected="@ShowAllHeroes" ToggleIndicator="ToggleIndicator" UpdateChildrenStates="true"><Children><ImageWidget Id="ToggleIndicator" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="SPOptions.Checkbox.Full.Button" /></Children></ButtonWidget>
-                <ScrollingRichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="7" Brush="Clan.Stat.Name.Text" Text="@ShowAllHeroesText" IsAutoScrolling="false" ScrollOnHoverWidget=".." />
-                <HintWidget DataSource="{ShowAllHeroesHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="7">
+                  <Children>
+                    <ScrollingRichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Clan.Stat.Name.Text" Text="@ShowAllHeroesText" IsAutoScrolling="false" ScrollOnHoverWidget=".." />
+                    <HintWidget DataSource="{ShowAllHeroesHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                  </Children>
+                </Widget>
               </Children>
             </ListPanel>
-            <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="315" StackLayout.LayoutMethod="HorizontalLeftToRight">
+            <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="332" StackLayout.LayoutMethod="HorizontalLeftToRight">
               <Children>
                 <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="48" Brush="Clan.Stat.Name.Text" Text="@SortText" />
                 <PartyAIDropdown Parameter.DataSource="{SortController}" WidthSizePolicy="Fixed" SuggestedWidth="200" VerticalAlignment="Center" />
-                <PartyAIDropdown Parameter.DataSource="{SortDirectionController}" WidthSizePolicy="Fixed" SuggestedWidth="58" MarginLeft="8" VerticalAlignment="Center" />
+                <ButtonWidget Command.Click="ToggleSortDirection" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="76" SuggestedHeight="34" MarginLeft="8" VerticalAlignment="Center" Brush="ButtonBrush2" UpdateChildrenStates="true" DoNotPassEventsToChildren="true">
+                <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Kingdom.GeneralButtons.Text" Text="@SortDirectionText" /></Children>
+              </ButtonWidget>
               </Children>
             </ListPanel>
           </Children>
@@ -62,7 +68,7 @@
             <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="112" MarginLeft="7" Brush="ButtonBrush2" IsEnabled="@AllowPaste" UpdateChildrenStates="true" Command.Click="Paste">
               <Children><BrushWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="24" SuggestedHeight="24" MarginLeft="10" VerticalAlignment="Center" Brush="PartyAI.Menu.PasteButton" /><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="38" Brush="Kingdom.GeneralButtons.Text" Text="@PasteText" /><HintWidget DataSource="{PasteHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children>
             </ButtonWidget>
-            <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="112" MarginLeft="7" Brush="ButtonBrush2" IsVisible="@CanCancelCopy" UpdateChildrenStates="true" Command.Click="RefreshPartyList"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Kingdom.GeneralButtons.Text" Text="@CancelCopyText" /><HintWidget DataSource="{CancelCopyHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children></ButtonWidget>
+            <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="112" MarginLeft="7" Brush="ButtonBrush2" IsVisible="@CanCancelCopy" UpdateChildrenStates="true" Command.Click="CancelCopy"><Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Kingdom.GeneralButtons.Text" Text="@CancelCopyText" /><HintWidget DataSource="{CancelCopyHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children></ButtonWidget>
             <ScrollingRichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="14" Brush="PartyAI.Menu.SecondaryText" Text="@SelectionStatusText" IsAutoScrolling="false" ScrollOnHoverWidget=".." />
           </Children>
         </ListPanel>
@@ -71,7 +77,7 @@
           <Children>
             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="38" />
             <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="265" Brush="PartyAI.Menu.TableHeaderText" Text="@NameColumnText" />
-            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="80" Brush="PartyAI.Menu.TableHeaderText" Text="@StrengthColumnText" />
+            <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" Brush="PartyAI.Menu.TableHeaderText" Text="@StrengthColumnText" />
             <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="282" Brush="PartyAI.Menu.TableHeaderText" Text="@CompositionColumnText" />
             <Widget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="34" />
             <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="145" Brush="PartyAI.Menu.TableHeaderText" Text="@TemplateColumnText" />
@@ -108,7 +114,7 @@
                                   </Children>
                                 </ListPanel>
 
-                                <ScrollingRichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="80" Brush="PartyAI.Menu.PartyRowText" Text="@PartySize" IsAutoScrolling="false" ScrollOnHoverWidget=".." Command.HoverBegin="PartySizeBeginHint" Command.HoverEnd="PartySizeEndHint" />
+                                <ScrollingRichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="100" Brush="PartyAI.Menu.PartyRowText" Text="@PartySize" IsAutoScrolling="false" ScrollOnHoverWidget=".." Command.HoverBegin="PartySizeBeginHint" Command.HoverEnd="PartySizeEndHint" />
                                 <PartyAICompositionDisplay Parameter.DataSource="{PartyComposition}" HeightSizePolicy="Fixed" SuggestedHeight="34" WidthSizePolicy="Fixed" SuggestedWidth="282" VerticalAlignment="Center" />
                                 <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="30" SuggestedHeight="30" MarginLeft="2" MarginRight="2" VerticalAlignment="Center" IsEnabled="@AllowEditComposition" UpdateChildrenStates="true" Command.Click="EditPartyComposition"><Children><BrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="PartyAI.Menu.EditButton" /><HintWidget DataSource="{EditCompositionHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children></ButtonWidget>
                                 <ScrollingRichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="145" Brush="PartyAI.Menu.PartyRowText" Text="@TemplateName" IsAutoScrolling="false" ScrollOnHoverWidget=".." />

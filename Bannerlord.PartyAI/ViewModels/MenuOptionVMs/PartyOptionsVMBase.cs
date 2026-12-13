@@ -31,15 +31,9 @@ public abstract class PartyOptionsVMBase : ViewModel
 
     public void CancelEditPartyOptions()
     {
-        OnCancelEditPartyOptions();
         _onClosePartyOptions?.Invoke();
     }
 
     /// <summary>Writes the subclass's control values back into <see cref="Settings"/>.</summary>
     protected abstract void ApplyToSettings();
-
-    /// <summary>Optional cleanup when the user cancels; the default is a no-op.</summary>
-    protected virtual void OnCancelEditPartyOptions()
-    {
-    }
 }

@@ -79,27 +79,18 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             _battleAutomationVersion = 1;
         }
 
-        foreach (PartyAiEntitySettings settings in AllSettings())
+        // Repair once the campaign is ready, including defaults for future parties.
+        foreach (PartyAiEntitySettings settings in AllSettings().Concat(DefaultSettings()))
         {
             settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
+            settings.Composition.NormalizeRatios();
             settings.FilteredSettlements ??= new();
-            settings.OrderQueue ??= new();
-            if (settings.PatrolRadius == 0f)
+            settings.FilteredSettlements.RemoveAll(town => town?.IsTown != true);
+            if (settings.FilteredSettlements.Count == 0) settings.FilterSettlements = false;
+            if (settings.PatrolRadius <= 0f || float.IsNaN(settings.PatrolRadius))
             {
                 settings.PatrolRadius = 1f;
             }
-            settings.ScrubLegacyOrders();
-        }
-
-        // The five default settings are not part of AllSettings(), so
-        // repair their deserialized fields too (old saves can leave
-        // Composition null, which crashes the copy constructor when a
-        // new hero first gets settings or the defaults screen opens).
-        foreach (PartyAiEntitySettings settings in DefaultSettings())
-        {
-            settings.Composition ??= new PartyComposition(0.35f, 0.30f, 0.20f, 0.15f);
-            settings.FilteredSettlements ??= new();
-            settings.OrderQueue ??= new();
             settings.ScrubLegacyOrders();
         }
 
@@ -132,13 +123,11 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
             }
         }
 
-        // Cleanup garrison settings for settlements we no longer manage
-        // (lost to another faction, or no longer player/ruling-clan
-        // owned). Settings() recreates entries from defaults on demand,
-        // so removing them only drops stale saved data.
+        // Disabling a management toggle should suspend the rules without
+        // deleting them on the next daily tick. Drop only lost holdings.
         foreach (Settlement settlement in _garrisonSettings.Keys.ToList())
         {
-            if (!IsGarrisonManageable(settlement))
+            if (!CanManageGarrison(settlement, clan: true, kingdom: true))
             {
                 _garrisonSettings.Remove(settlement);
             }
@@ -323,18 +312,21 @@ public class PartyAIClanPartySettingsManager : CampaignBehaviorBase
     }
 
     internal bool IsGarrisonManageable(Settlement? settlement)
+        => CanManageGarrison(settlement, ManageClanGarrisons, ManageKingdomGarrisons);
+
+    private static bool CanManageGarrison(Settlement? settlement, bool clan, bool kingdom)
     {
         if (settlement is null || !settlement.IsFortification || Clan.PlayerClan is null)
         {
             return false;
         }
 
-        if (ManageClanGarrisons && settlement.OwnerClan == Clan.PlayerClan)
+        if (clan && settlement.OwnerClan == Clan.PlayerClan)
         {
             return true;
         }
 
-        if (ManageKingdomGarrisons
+        if (kingdom
             && Hero.MainHero is not null
             && settlement.MapFaction == Hero.MainHero.MapFaction
             && Clan.PlayerClan.Kingdom?.RulingClan == Clan.PlayerClan

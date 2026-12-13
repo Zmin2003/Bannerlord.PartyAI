@@ -1,11 +1,7 @@
-﻿using Bannerlord.PartyAI.ViewModels;
-using Bannerlord.PartyAI.ViewModels.MenuOptionVMs;
+using Bannerlord.PartyAI.ViewModels.Dialogs;
 using Bannerlord.UIExtenderEx.Attributes;
 using Bannerlord.UIExtenderEx.ViewModels;
 using System.Linq;
-using TaleWorlds.CampaignSystem;
-using TaleWorlds.CampaignSystem.Settlements;
-using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade.ViewModelCollection.Inquiries;
@@ -16,115 +12,47 @@ namespace Bannerlord.PartyAI.Mixins;
 internal class MultiSelectionQueryPopupVMMixin : BaseViewModelMixin<MultiSelectionQueryPopUpVM>
 {
     private readonly MultiSelectionQueryPopUpVM _vm;
-    private string _selectAllText = string.Empty;
-    private bool _isSelectAllVisible;
-    internal static bool AddClanBanners;
 
     public MultiSelectionQueryPopupVMMixin(MultiSelectionQueryPopUpVM vm) : base(vm)
     {
         _vm = vm;
-
-        SelectAllText = new TextObject("{=PAIxKOXkgPU}Select All").ToString();
-
         OnRefresh();
     }
 
-    [DataSourceProperty]
-    public string SelectAllText
-    {
-        get
-        {
-            return _selectAllText;
-        }
-        set
-        {
-            if (value != _selectAllText)
-            {
-                _selectAllText = value;
-                OnPropertyChangedWithValue(value, "SelectAllText");
-            }
-        }
-    }
-
-    [DataSourceProperty]
-    public bool IsSelectAllVisible
-    {
-        get
-        {
-            return _isSelectAllVisible;
-        }
-        set
-        {
-            if (value != _isSelectAllVisible)
-            {
-                _isSelectAllVisible = value;
-                OnPropertyChangedWithValue(value, "IsSelectAllVisible");
-            }
-        }
-    }
+    [DataSourceProperty] public string SelectAllText => new TextObject("{=PAIxKOXkgPU}Select All").ToString();
+    [DataSourceProperty] public bool IsSelectAllVisible { get; private set; }
 
     [DataSourceMethod]
     public void SelectAll()
     {
-        if (_vm.InquiryElements is null)
+        if (!IsSelectAllVisible || _vm.InquiryElements is null) return;
+        foreach (var e in _vm.InquiryElements)
         {
-            return;
-        }
-
-        foreach (InquiryElementVM e in _vm.InquiryElements)
-        {
-            if (e is null || !e.IsEnabled)
+            if (e?.InquiryElement?.Identifier is SelectionItem && e.IsEnabled)
             {
-                continue;
+                e.IsSelected = true;
+                e.RefreshValues();
             }
-
-            e.IsSelected = true;
-            e.RefreshValues();
         }
     }
 
     public override void OnRefresh()
     {
         base.OnRefresh();
-
-        var inquiryElements = _vm.InquiryElements;
-        if (inquiryElements is null)
-        {
-            return;
-        }
-
-        if (PartyAIModOptionsVM.IsAutoCreatePartyLeaderRosterSelection && inquiryElements.FirstOrDefault()?.InquiryElement?.Identifier is Hero)
-        {
-            foreach (InquiryElementVM e in inquiryElements)
-            {
-                if (e?.InquiryElement?.Identifier is Hero hero
-                    && PartyAIModOptionsVM.ChosenPartyLeaders.Contains(hero))
-                {
-                    e.IsSelected = true;
-                    e.RefreshValues();
-                }
-            }
-        }
-        PartyAIModOptionsVM.IsAutoCreatePartyLeaderRosterSelection = false;
-
-        if (PartyAICaravanOptionsVM.IsSelectFilteredSettlements && inquiryElements.FirstOrDefault()?.InquiryElement?.Identifier is Settlement)
-        {
-            foreach (InquiryElementVM e in inquiryElements)
-            {
-                if (e.InquiryElement?.Identifier is Settlement settlement
-                    && PartyAICaravanOptionsVM.FilteredSettlements.Contains(settlement))
-                {
-                    e.IsSelected = true;
-                    e.RefreshValues();
-                }
-            }
-        }
-        PartyAICaravanOptionsVM.IsSelectFilteredSettlements = false;
-
-        AddClanBanners = false;
-
-        IsSelectAllVisible = inquiryElements.Count <= _vm.MaxSelectableOptionCount && inquiryElements.Count > 1 && _vm.MaxSelectableOptionCount - _vm.MinSelectableOptionCount > 1;
+        var elements = _vm.InquiryElements;
+        bool ours = elements?.FirstOrDefault()?.InquiryElement?.Identifier is SelectionItem;
+        IsSelectAllVisible = ours && elements is { Count: > 1 } && elements.Count <= _vm.MaxSelectableOptionCount;
+        OnPropertyChangedWithValue(IsSelectAllVisible, nameof(IsSelectAllVisible));
+        if (!ours || elements is null) return;
 
         _vm.SearchText = string.Empty;
+        foreach (var e in elements)
+        {
+            if (e?.InquiryElement?.Identifier is SelectionItem { Selected: true } && e.IsEnabled)
+            {
+                e.IsSelected = true;
+                e.RefreshValues();
+            }
+        }
     }
 }

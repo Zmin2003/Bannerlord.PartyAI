@@ -27,14 +27,19 @@ public class PartyAIControlsMenuPartyVM : ViewModel
     private bool _isInspected;
     internal Army? Army => Party?.MobileParty?.Army;
 
-    public PartyAIControlsMenuPartyVM(Hero? leader, PartyAIControlsMenuVM menu)
+    public PartyAIControlsMenuPartyVM(Hero? leader, PartyAIControlsMenuVM menu, Settlement? settlement = null)
     {
+        Settlement = settlement;
         _menu = menu;
         // A null leader (ownerless settlement, clan without a leader)
         // falls back to the main hero so the panel can still open; the
         // settlement VM passes Hero.MainHero explicitly for that case.
         Leader = leader ?? Hero.MainHero;
-        if (Leader.IsPartyLeader)
+        if (settlement != null)
+        {
+            Party = settlement.Town?.GarrisonParty?.Party;
+        }
+        else if (Leader.IsPartyLeader)
         {
             Party = Leader.PartyBelongedTo?.Party;
         }
@@ -70,28 +75,64 @@ public class PartyAIControlsMenuPartyVM : ViewModel
     [DataSourceProperty] public HintViewModel ChangeTemplateHint { get; set; }
     [DataSourceProperty] public virtual bool CanShowLocationOfHero => Leader.IsActive || (Leader.IsPrisoner && Leader.CurrentSettlement != null);
     [DataSourceProperty] public virtual bool IsLordParty => true;
-    [DataSourceProperty] public virtual bool CanEditOrders => IsLordParty;
+    [DataSourceProperty] public virtual bool CanEditOrders => IsLordParty && Party?.MobileParty != null;
     [DataSourceProperty] public virtual bool IsCaravan => false;
     [DataSourceProperty] public virtual bool IsSettlement => false;
     [DataSourceProperty] public bool AllowEditComposition { get; set; }
     [DataSourceProperty] public bool AllowEditTemplate { get; set; }
     [DataSourceProperty] public HintViewModel ShowOnMapHint => new(new TextObject("{=aGJYQOef}Show hero's location on map."));
-    [DataSourceProperty] public virtual HintViewModel StatusHint => new(new TextObject(""));
-    [DataSourceProperty] public virtual bool StatusNeedsAttention => false;
+    private bool PausedForFood => CanEditOrders && Settings.HasActiveOrder
+        && Party?.MobileParty?.GetNumDaysForFoodToLast() <= 3;
+
+    [DataSourceProperty] public virtual bool StatusNeedsAttention => PausedForFood || (CanEditOrders && !Settings.HasActiveOrder && Settings.FallbackRetryPending);
+    [DataSourceProperty]
+    public virtual HintViewModel StatusHint
+    {
+        get
+        {
+            var settings = Settings;
+            var lines = new System.Collections.Generic.List<string> { ActiveOrder };
+            if (settings.HasActiveOrder && (PausedForFood || Party?.MobileParty?.MapEvent != null))
+            {
+                lines.Add(OrderVerbalizer.GetCommandText(settings.Order).ToString());
+            }
+            if (settings.OrderQueue.Count > 0)
+            {
+                lines.Add(new TextObject("{=PAI_NEXT_ORDER}Next • {ORDER} ({COUNT} queued)")
+                    .SetTextVariable("ORDER", OrderVerbalizer.GetCommandText(settings.OrderQueue[0]))
+                    .SetTextVariable("COUNT", settings.OrderQueue.Count).ToString());
+            }
+            if (settings.FallbackOrder is { Behavior: not PartyAiOrderType.None } fallback)
+            {
+                lines.Add(new TextObject("{=PAI_FALLBACK_LINE}When idle • {ORDER}")
+                    .SetTextVariable("ORDER", OrderVerbalizer.GetCommandText(fallback)).ToString());
+            }
+            return new(new TextObject("{=!}" + string.Join(System.Environment.NewLine, lines)));
+        }
+    }
+
     [DataSourceProperty]
     public virtual string ActiveOrder
     {
         get
         {
-            var order = SubModule.PartySettingsManager.Settings(Leader).Order;
-            return OrderVerbalizer.GetStatusText(order).ToString();
+            if (Party == null) return new TextObject("{=PAI_NO_PARTY}Not leading a party").ToString();
+            if (PausedForFood) return new TextObject("{=PAI_PAUSED_FOOD}Paused • 3 days of food or less").ToString();
+            if (Party.MobileParty?.MapEvent != null) return new TextObject("{=PAI_BUSY}In battle").ToString();
+            if (!Settings.HasActiveOrder && Settings.FallbackRetryPending)
+                return new TextObject("{=PAI_FALLBACK_RETRY}Fallback target unavailable • retrying later").ToString();
+            var order = Settings.Order;
+            var status = OrderVerbalizer.GetStatusText(order);
+            return order?.IsFallback == true
+                ? new TextObject("{=PAI_FALLBACK_ACTIVE}Fallback • {ORDER}").SetTextVariable("ORDER", status).ToString()
+                : status.ToString();
         }
     }
 
     [DataSourceProperty] public PartyAIOptionToggleVM CopyPasteToggle { get; set; }
 
     [DataSourceProperty]
-    public virtual string PartySize => GameTexts.FindText("str_LEFT_over_RIGHT").SetTextVariable("LEFT", Party?.MobileParty?.MemberRoster?.TotalManCount ?? 0).SetTextVariable("RIGHT", Party?.MobileParty?.Party?.PartySizeLimit ?? 0).ToString();
+    public virtual string PartySize => Party is null ? "—" : GameTexts.FindText("str_LEFT_over_RIGHT").SetTextVariable("LEFT", Party?.MobileParty?.MemberRoster?.TotalManCount ?? 0).SetTextVariable("RIGHT", Party?.MobileParty?.Party?.PartySizeLimit ?? 0).ToString();
 
     [DataSourceProperty]
     public HintViewModel ClanHint => new(Leader.Clan?.Name ?? new TextObject(""));
@@ -171,7 +212,7 @@ public class PartyAIControlsMenuPartyVM : ViewModel
 
     public void OpenOrderQueue()
     {
-        SubModule.InformationManager.ShowOrderQueueInquiry(Settings, RefreshValues);
+        if (CanEditOrders) SubModule.InformationManager.ShowOrderQueueInquiry(Settings, RefreshValues);
     }
 
     private void EditPartyCompositionCallback(PartyComposition composition)

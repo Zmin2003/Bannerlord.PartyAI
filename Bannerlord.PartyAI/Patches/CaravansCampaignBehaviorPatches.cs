@@ -50,23 +50,22 @@ internal class CaravansCampaignBehaviorPatches
 
         // Only enforce the whitelist if at least one OTHER filtered town is currently safe;
         // otherwise let the caravan route to safe towns instead of stalling in its current town.
-        bool hasSafeFilteredTown = settings.FilteredSettlements.Any(candidate =>
-            candidate is not null
-            && candidate.IsTown
-            && candidate != caravanParty.CurrentSettlement
-            && !IsUnsafeForCaravan(caravanParty, candidate));
-
-        if (hasSafeFilteredTown)
+        if (HasSafeAlternative(caravanParty, settings))
         {
             __result = -1f;
         }
     }
 
-    private static bool IsUnsafeForCaravan(MobileParty caravanParty, Settlement settlement)
+    internal static bool HasSafeAlternative(MobileParty caravanParty, PartyAiEntitySettings settings)
+        => settings.FilteredSettlements?.Any(candidate =>
+            candidate?.IsTown == true && candidate != caravanParty.CurrentSettlement
+            && !IsUnsafeForCaravan(caravanParty, candidate)) == true;
+
+    internal static bool IsUnsafeForCaravan(MobileParty? caravanParty, Settlement settlement)
     {
+        var faction = caravanParty?.MapFaction ?? Hero.MainHero?.MapFaction;
         return settlement.IsUnderSiege
-            || (caravanParty.MapFaction is not null
-                && settlement.MapFaction is not null
-                && FactionManager.IsAtWarAgainstFaction(caravanParty.MapFaction, settlement.MapFaction));
+            || (faction != null && settlement.MapFaction != null
+                && FactionManager.IsAtWarAgainstFaction(faction, settlement.MapFaction));
     }
 }

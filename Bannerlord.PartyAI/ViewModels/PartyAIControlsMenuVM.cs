@@ -13,7 +13,6 @@ using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
-using static Bannerlord.PartyAI.ViewModels.Dropdowns.PartyAISortDirectionDropdownVM;
 using static Bannerlord.PartyAI.ViewModels.Dropdowns.PartyAISortDropdownVM;
 
 namespace Bannerlord.PartyAI.ViewModels;
@@ -25,8 +24,9 @@ public class PartyAIControlsMenuVM : ViewModel
     private bool _canCreateNewParty;
     private HintViewModel _showAllHeroesHint = null!;
     private bool _showAllHeroes;
-    private List<InquiryElement>? _copySource;
-    private string _copySourceName = string.Empty;
+    private PartyAIControlsMenuPartyVM? _sourceRow;
+    private CopyPaste? _clipboard;
+    private static bool _descending;
     private string _selectionStatusText = string.Empty;
 
     public PartyAIControlsMenuVM()
@@ -35,7 +35,6 @@ public class PartyAIControlsMenuVM : ViewModel
         CreateClanPartyHint = new HintViewModel();
         ShowAllHeroesHint = new HintViewModel(new TextObject("{=PAIqJ0819Nl}Show all heroes that can lead parties. Useful for assigning settings for any potential hero that might be a leader."));
         SortController = new PartyAISortDropdownVM(OnSortChanged);
-        SortDirectionController = new PartyAISortDirectionDropdownVM(OnSortDirectionChanged);
         SortText = new TextObject("{=PAIuPlFS64X}Sort").ToString();
         SelectAllToggle = new(new TextObject(""), false, new TextObject(""), SelectAll);
         SelectAllToggle.IsDisabled = true;
@@ -68,7 +67,7 @@ public class PartyAIControlsMenuVM : ViewModel
     }
 
     [DataSourceProperty] public PartyAISortDropdownVM SortController { get; private set; }
-    [DataSourceProperty] public PartyAISortDirectionDropdownVM SortDirectionController { get; private set; }
+    [DataSourceProperty] public string SortDirectionText => new TextObject(_descending ? "{=PAIdc8T9Up8}Desc" : "{=PAI4pLNfNa1}Asc").ToString();
     [DataSourceProperty] public PartyAIOptionToggleVM SelectAllToggle { get; set; }
 
     [DataSourceProperty] public string SortText { get; private set; }
@@ -82,8 +81,8 @@ public class PartyAIControlsMenuVM : ViewModel
     [DataSourceProperty] public string EmptyStateTitle => new TextObject("{=PAI_UI_EMPTY_TITLE}No manageable parties or garrisons").ToString();
     [DataSourceProperty] public string EmptyStateText => new TextObject("{=PAI_UI_EMPTY_TEXT}Create a clan party, enable caravan management, or enable garrison management to manage it here.").ToString();
     [DataSourceProperty] public string NameColumnText => new TextObject("{=PAI_UI_COLUMN_NAME}Party / Garrison").ToString();
-    [DataSourceProperty] public string StrengthColumnText => new TextObject("{=PAI_UI_COLUMN_STRENGTH}Strength").ToString();
-    [DataSourceProperty] public string CompositionColumnText => new TextObject("{=PAI_UI_COLUMN_COMPOSITION}Composition").ToString();
+    [DataSourceProperty] public string StrengthColumnText => new TextObject("{=PAI_UI_COLUMN_STRENGTH}Troops").ToString();
+    [DataSourceProperty] public string CompositionColumnText => new TextObject("{=PAI_UI_COLUMN_COMPOSITION}Target composition").ToString();
     [DataSourceProperty] public string TemplateColumnText => new TextObject("{=PAI_UI_COLUMN_TEMPLATE}Template").ToString();
     [DataSourceProperty] public string StatusColumnText => new TextObject("{=PAI_UI_COLUMN_STATUS}Order / Status").ToString();
 
@@ -121,7 +120,6 @@ public class PartyAIControlsMenuVM : ViewModel
     [DataSourceProperty] public HintViewModel CopyHint => new(new("{=PAIY2tmN6Vq}Copy settings from one party to another. Select the checkbox next to a party and press CTRL-C or this button."));
     [DataSourceProperty] public HintViewModel PasteHint => new(new("{=PAIlmndQPWI}Paste settings from one party to another. After copying, select the checkboxes next to all parties you want to paste to and press CTRL-V or this button."));
     [DataSourceProperty] public HintViewModel CancelCopyHint => new(new("{=PAImg9cMpVB}Cancel Copy/Paste operation"));
-    [DataSourceProperty] public HintViewModel SelectAllHint => new(new("{=PAIQlzQNwtn}Select All"));
 
     [DataSourceProperty]
     public string MainHeadingText => new TextObject("{=PAIe2AmH8ga}Party AI Controls").ToString();
@@ -245,7 +243,7 @@ public class PartyAIControlsMenuVM : ViewModel
         {
             if (showAll || (hero.PartyBelongedTo != null && hero.IsPartyLeader))
             {
-                if (hero.PartyBelongedTo != null && hero.PartyBelongedTo.IsCaravan)
+                if (SubModule.PartySettingsManager.IsLeadingCaravan(hero))
                 {
                     if (SubModule.PartySettingsManager.ManageCaravans)
                     {
@@ -268,7 +266,7 @@ public class PartyAIControlsMenuVM : ViewModel
             {
                 list.Add(new PartyAIControlsMenuPlayerVM(hero, this));
             }
-            else if (hero.PartyBelongedTo?.IsCaravan ?? false)
+            else if (SubModule.PartySettingsManager.IsLeadingCaravan(hero))
             {
                 list.Add(new PartyAIControlsMenuCaravanVM(hero, this));
             }
@@ -303,59 +301,53 @@ public class PartyAIControlsMenuVM : ViewModel
         OnPropertyChanged("ShowEmptyState");
         OnPropertyChanged("PartyList");
 
-        AllowCopy = false;
-        AllowPaste = false;
-        CanCancelCopy = false;
-        _copySource = null;
-        _copySourceName = string.Empty;
-        OnPropertyChanged("AllowCopy");
-        OnPropertyChanged("CanCancelCopy");
-        OnPropertyChanged("AllowPaste");
-        SelectAllToggle.IsDisabled = true;
-        SelectAllToggle.IsSelected = false;
-        OnPropertyChanged("SelectAllToggle");
-
-        RefreshValues();
-        UpdateSelectionStatus();
+        CancelCopy();
     }
 
-    private void OnSortDirectionChanged(PartySortDirection direction)
+    public void ToggleSortDirection()
     {
+        _descending = !_descending;
+        OnPropertyChanged(nameof(SortDirectionText));
         OnSortChanged(SortType);
     }
 
     private void OnSortChanged(PartySortType sortType)
     {
-        List<PartyAIControlsMenuPartyVM> newParties = new();
+        // Start from a stable tie-breaker so toggling direction twice restores the original order.
+        var rows = PartyList.OrderBy(p => p.LeaderName).ThenBy(p => p.Settlement?.StringId ?? p.Leader?.StringId);
+        List<PartyAIControlsMenuPartyVM> newParties;
 
         switch (sortType)
         {
+            case PartySortType.Attention:
+                newParties = rows.OrderByDescending(p => p.StatusNeedsAttention).ToList();
+                break;
             case PartySortType.Clan:
-                newParties = PartyList
+                newParties = rows
                     .OrderByDescending(p => p.Leader?.Clan?.Equals(Clan.PlayerClan) == true)
                     .ThenByDescending(p => p.Leader?.Clan?.Tier ?? 0)
                     .ThenByDescending(p => p.Leader?.IsClanLeader == true)
                     .ToList();
                 break;
             case PartySortType.Army:
-                newParties = PartyList.OrderByDescending(p => p.Army != null).ThenBy(p => p.Army?.Name?.ToString() ?? String.Empty).ThenByDescending(p => p.IsArmyLeader).ToList();
+                newParties = rows.OrderByDescending(p => p.Army != null).ThenBy(p => p.Army?.Name?.ToString() ?? String.Empty).ThenByDescending(p => p.IsArmyLeader).ToList();
                 break;
             case PartySortType.Alphabetical:
-                newParties = PartyList.OrderBy(p => (p.IsLordParty || p.IsCaravan) ? (p.Leader?.Name?.ToString() ?? string.Empty) : (p.Settlement?.Name?.ToString() ?? string.Empty)).ToList();
+                newParties = rows.ToList();
                 break;
             case PartySortType.Troops:
-                newParties = PartyList.OrderBy(p => p.Party?.NumberOfAllMembers).ToList();
+                newParties = rows.OrderBy(p => p.Party?.NumberOfAllMembers).ToList();
                 break;
             case PartySortType.Type:
-                newParties = PartyList.OrderByDescending(p => p.IsLordParty).ThenByDescending(p => p.IsCaravan).ThenByDescending(p => p.IsSettlement).ToList();
+                newParties = rows.OrderByDescending(p => p.IsLordParty).ThenByDescending(p => p.IsCaravan).ThenByDescending(p => p.IsSettlement).ToList();
                 break;
             case PartySortType.Template:
-                newParties = PartyList.OrderBy(p => p.Settings.PartyTemplate?.Name).ToList();
+                newParties = rows.OrderBy(p => p.Settings.PartyTemplate?.Name).ToList();
                 break;
             default:
-                break;
+                return;
         }
-        if (SortDirection == PartySortDirection.DESC)
+        if (_descending)
         {
             newParties.Reverse();
         }
@@ -370,155 +362,118 @@ public class PartyAIControlsMenuVM : ViewModel
         RefreshValues();
     }
 
-    internal void OnCopyPasteToggle(PartyAIControlsMenuPartyVM vm, bool status)
-    {
-        AllowCopy = false;
-        if (_copySource == null)
-        {
-            foreach (PartyAIControlsMenuPartyVM item in PartyList)
-            {
-                if (item != vm)
-                {
-                    if (status)
-                    {
-                        AllowCopy = true;
-                        CanCancelCopy = true;
-                        item.CopyPasteToggle.IsSelected = false;
-                        item.CopyPasteToggle.IsDisabled = true;
-                    }
-                    else
-                    {
-                        item.CopyPasteToggle.IsSelected = false;
-                        item.CopyPasteToggle.IsDisabled = false;
-                    }
-                }
-            }
+    private static bool SameKind(PartyAIControlsMenuPartyVM a, PartyAIControlsMenuPartyVM b)
+        => a.IsLordParty == b.IsLordParty && a.IsCaravan == b.IsCaravan && a.IsSettlement == b.IsSettlement;
 
-            CanCancelCopy = status;
-            OnPropertyChanged("CanCancelCopy");
-        }
-        else
+    internal void OnCopyPasteToggle(PartyAIControlsMenuPartyVM vm, bool selected)
+    {
+        if (vm.CopyPasteToggle.IsDisabled)
         {
-            AllowPaste = SelectedCountWithPendingChange(vm, status) > 0;
-            OnPropertyChanged("AllowPaste");
+            vm.CopyPasteToggle.SetSelectedSilently(false);
+            return;
         }
-        OnPropertyChanged("AllowCopy");
-        UpdateSelectionStatus(vm, status);
+        if (_clipboard == null)
+        {
+            if (!selected) { CancelCopy(); return; }
+            _sourceRow = vm;
+            foreach (var row in PartyList)
+            {
+                row.CopyPasteToggle.IsDisabled = row != vm;
+            }
+        }
+        RefreshSelection();
     }
 
-    internal void Copy()
+    public void Copy()
     {
-        PartyAIControlsMenuPartyVM vm = PartyList.FirstOrDefault(p => p.CopyPasteToggle.IsSelected);
-        if (vm == null) { return; }
-        if (_copySource != null) { return; }
-        CopyPaste.CopyCallback(vm.Settings, (List<InquiryElement> list) =>
+        if (!AllowCopy || _sourceRow is not { } source || _clipboard != null) return;
+        bool canCopyOrders = source.CanEditOrders && PartyList.Any(p => p != source && p.CanEditOrders);
+        CopyPaste.Choose(source.Settings, canCopyOrders, clipboard =>
         {
-            if (list is null || list.Count == 0)
+            if (_sourceRow != source) return;
+            _clipboard = clipboard;
+            foreach (var row in PartyList)
             {
-                return;
+                row.CopyPasteToggle.SetSelectedSilently(false);
+                row.CopyPasteToggle.IsDisabled = row == source || !SameKind(row, source)
+                    || !clipboard.CanPasteTo(row.Settings, row.CanEditOrders);
             }
-
-            _copySource = list;
-            _copySourceName = vm.LeaderName;
-            vm.CopyPasteToggle.IsSelected = false;
-            vm.CopyPasteToggle.IsDisabled = true;
-            AllowCopy = false;
-            AllowPaste = false;
-
-            foreach (PartyAIControlsMenuPartyVM item in PartyList)
-            {
-                if (item != vm)
-                {
-                    item.CopyPasteToggle.IsSelected = false;
-                    bool sameEntityType = item.IsLordParty == vm.IsLordParty
-                        && item.IsCaravan == vm.IsCaravan
-                        && item.IsSettlement == vm.IsSettlement;
-                    item.CopyPasteToggle.IsDisabled = !sameEntityType;
-                }
-            }
-
-            OnPropertyChanged("AllowCopy");
-            OnPropertyChanged("CanCancelCopy");
-            OnPropertyChanged("AllowPaste");
-            SelectAllToggle.IsDisabled = !PartyList.Any(item =>
-                !item.CopyPasteToggle.IsDisabled);
-            OnPropertyChanged("SelectAllToggle");
-            UpdateSelectionStatus();
+            RefreshSelection();
         });
     }
 
-    internal void Paste()
+    public void Paste()
     {
-        if (_copySource == null) { return; }
-        IEnumerable<PartyAIControlsMenuPartyVM> targets = PartyList.Where(p => p.CopyPasteToggle.IsSelected);
-        if (targets.Count() == 0) { return; }
-        foreach (PartyAIControlsMenuPartyVM target in targets)
+        if (_clipboard == null || !AllowPaste || _sourceRow == null) return;
+        foreach (var target in PartyList)
         {
-            foreach (InquiryElement source in _copySource)
+            if (target.CopyPasteToggle.IsSelected && !target.CopyPasteToggle.IsDisabled
+                && target != _sourceRow && SameKind(target, _sourceRow))
             {
-                CopyPaste.CopySettings(target.Settings, source);
+                _clipboard.Apply(target.Settings, target.CanEditOrders);
             }
         }
-        _copySource = null;
-        _copySourceName = string.Empty;
-        AllowPaste = false;
-        CanCancelCopy = false;
-        OnPropertyChanged("AllowPaste");
-        OnPropertyChanged("CanCancelCopy");
-        SelectAllToggle.IsDisabled = true;
-        OnPropertyChanged("SelectAllToggle");
-        RefreshPartyList();
+        CancelCopy();
+        OnSortChanged(SortType);
+    }
+
+    public void CancelCopy()
+    {
+        _clipboard = null;
+        _sourceRow = null;
+        bool hasLordPair = PartyList.Count(p => p.IsLordParty) > 1;
+        bool hasCaravanPair = PartyList.Count(p => p.IsCaravan) > 1;
+        bool hasGarrisonPair = PartyList.Count(p => p.IsSettlement) > 1;
+        foreach (var row in PartyList)
+        {
+            row.CopyPasteToggle.SetSelectedSilently(false);
+            row.CopyPasteToggle.IsDisabled = !(row.IsLordParty ? hasLordPair : row.IsCaravan ? hasCaravanPair : hasGarrisonPair);
+        }
+        RefreshSelection();
     }
 
     private void SelectAll(bool selected)
     {
-        foreach (PartyAIControlsMenuPartyVM p in PartyList)
+        if (_clipboard == null) return;
+        foreach (var row in PartyList)
         {
-            if (!p.CopyPasteToggle.IsDisabled)
-            {
-                p.CopyPasteToggle.IsSelected = selected;
-            }
+            if (!row.CopyPasteToggle.IsDisabled) row.CopyPasteToggle.SetSelectedSilently(selected);
         }
-
-        UpdateSelectionStatus();
+        RefreshSelection();
     }
 
-    private int SelectedCountWithPendingChange(PartyAIControlsMenuPartyVM? pendingVm = null, bool? pendingStatus = null)
+    private void RefreshSelection()
     {
-        int count = PartyList.Count(p => p.CopyPasteToggle.IsSelected);
-        if (pendingVm is not null
-            && pendingStatus.HasValue
-            && pendingVm.CopyPasteToggle.IsSelected != pendingStatus.Value)
-        {
-            count += pendingStatus.Value ? 1 : -1;
-        }
+        int available = PartyList.Count(p => !p.CopyPasteToggle.IsDisabled);
+        int selected = PartyList.Count(p => !p.CopyPasteToggle.IsDisabled && p.CopyPasteToggle.IsSelected);
+        AllowCopy = _clipboard == null && _sourceRow != null;
+        AllowPaste = _clipboard != null && selected > 0;
+        CanCancelCopy = _sourceRow != null;
+        SelectAllToggle.IsDisabled = _clipboard == null || available == 0;
+        SelectAllToggle.SetSelectedSilently(_clipboard != null && selected > 0 && selected == available);
+        OnPropertyChanged(nameof(AllowCopy));
+        OnPropertyChanged(nameof(AllowPaste));
+        OnPropertyChanged(nameof(CanCancelCopy));
 
-        return Math.Max(0, count);
-    }
-
-    private void UpdateSelectionStatus(PartyAIControlsMenuPartyVM? pendingVm = null, bool? pendingStatus = null)
-    {
-        if (!EnablePartyList)
+        if (available == 0)
         {
-            SelectionStatusText = string.Empty;
+            SelectionStatusText = EnablePartyList
+                ? new TextObject("{=PAI_NO_COPY_TARGET}No compatible destination. Copy requires two rows of the same type.").ToString()
+                : string.Empty;
             return;
         }
-
-        int selectedCount = SelectedCountWithPendingChange(pendingVm, pendingStatus);
-        if (_copySource is null)
+        if (_clipboard == null)
         {
-            SelectionStatusText = selectedCount == 0
+            SelectionStatusText = _sourceRow == null
                 ? new TextObject("{=PAI_UI_COPY_IDLE}Select one row to copy its settings.").ToString()
                 : new TextObject("{=PAI_UI_COPY_READY}One source selected. Copy to continue.").ToString();
             return;
         }
-
-        TextObject status = selectedCount == 0
-            ? new TextObject("{=PAI_UI_PASTE_IDLE}Copied from {SOURCE}. Select one or more compatible targets.")
-            : new TextObject("{=PAI_UI_PASTE_READY}Copied from {SOURCE}. {COUNT} target(s) selected.");
-        SelectionStatusText = status
-            .SetTextVariable("SOURCE", _copySourceName)
-            .SetTextVariable("COUNT", selectedCount)
+        SelectionStatusText = new TextObject(selected == 0
+            ? "{=PAI_UI_PASTE_IDLE}Copied from {SOURCE}. Select one or more compatible targets."
+            : "{=PAI_UI_PASTE_READY}Copied from {SOURCE}. {COUNT} selected.")
+            .SetTextVariable("SOURCE", _sourceRow?.LeaderName ?? string.Empty)
+            .SetTextVariable("COUNT", selected)
             .ToString();
     }
 

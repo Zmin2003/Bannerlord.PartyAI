@@ -6,6 +6,7 @@ using TaleWorlds.CampaignSystem.ViewModelCollection;
 using TaleWorlds.Core;
 using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade.View;
 
 namespace Bannerlord.PartyAI.ViewModels.MenuItemVMs;
@@ -15,14 +16,11 @@ public class PartyAIControlsMenuSettlementVM : PartyAIControlsMenuPartyVM
     private bool _isInspected = false;
 
     public PartyAIControlsMenuSettlementVM(Settlement settlement, PartyAIControlsMenuVM menu)
-        : base(settlement?.OwnerClan?.Leader ?? Hero.MainHero, menu)
+        : base(settlement?.OwnerClan?.Leader ?? Hero.MainHero, menu, settlement)
     {
-        Settlement = settlement;
-        Party = settlement?.Town?.GarrisonParty?.Party;
         AllowEditComposition = Party is not null;
         AllowEditTemplate = Party is not null;
         CopyPasteToggle.IsDisabled = Party is null;
-        RefreshValues();
     }
 
     internal override PartyAiEntitySettings Settings => SubModule.PartySettingsManager.Settings(Settlement);
@@ -33,9 +31,13 @@ public class PartyAIControlsMenuSettlementVM : PartyAIControlsMenuPartyVM
     [DataSourceProperty] public override bool IsLordParty => false;
     [DataSourceProperty] public override bool ShowPortrait => false;
     [DataSourceProperty] public int WallsLevel => Settlement?.Town?.GetWallLevel() ?? 1;
-    [DataSourceProperty] public override string ActiveOrder => string.Empty;
-    [DataSourceProperty] public override bool StatusNeedsAttention => false;
-    [DataSourceProperty] public override HintViewModel StatusHint => new();
+    [DataSourceProperty] public override string ActiveOrder => StatusNeedsAttention
+        ? new TextObject("{=PAI_GARRISON_SIEGE}Under siege").ToString()
+        : Settings.MaxTroopTier > 0
+            ? new TextObject("{=PAI_GARRISON_TIER}Garrison • Tier limit {TIER}").SetTextVariable("TIER", Settings.MaxTroopTier).ToString()
+            : new TextObject("{=PAI_GARRISON_MAX}Garrison • No tier limit").ToString();
+    [DataSourceProperty] public override bool StatusNeedsAttention => Settlement?.IsUnderSiege == true;
+    [DataSourceProperty] public override HintViewModel StatusHint => new(new TextObject("{=!}" + ActiveOrder));
 
     // Castles have no Town; hovering the walls row used to pass null
     // into the vanilla tooltip helper via Settlement!.Town!.

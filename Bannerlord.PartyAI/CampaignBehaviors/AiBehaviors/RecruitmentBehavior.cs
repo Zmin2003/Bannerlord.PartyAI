@@ -3,7 +3,6 @@ using Bannerlord.PartyAI.Domain.Models;
 using Bannerlord.PartyAI.Models;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Party;
@@ -105,7 +104,7 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
 
         var partyComposition = Recruitment.GetPartyComposition(party.Party, settings);
         var targetSettlement = order.Target as Settlement;
-        if (ShouldPickNewRecruitmentTarget(settings, party, targetSettlement, partyComposition))
+        if (targetSettlement is null || !IsGoodTargetForRecruiting(targetSettlement, party, settings, partyComposition))
         {
             var newTarget = Navigation.FindNearestSettlement(
                 s => IsGoodTargetForRecruiting(s, party, settings, partyComposition),
@@ -121,36 +120,18 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         if (targetSettlement is null)
         {
             Message.OrderStoppedNoValidTargets(party, order);
-            StopOrder(settings);
+            StopOrder(settings, targetUnavailable: true);
             return;
         }
 
         if (!TryNavigateToSettlement(party, targetSettlement, AiBehavior.GoToSettlement, thinkParams))
         {
             Message.OrderStoppedTargetUnreachable(party, order);
-            StopOrder(settings);
+            StopOrder(settings, targetUnavailable: true);
             return;
         }
 
         party.Ai?.SetInitiative(0f, 1f, 2f);
-    }
-
-    private bool ShouldPickNewRecruitmentTarget(
-        PartyAiEntitySettings settings,
-        MobileParty party,
-        [NotNullWhen(false)] Settlement? currentSettlement,
-        PartyComposition partyComposition)
-    {
-        if (currentSettlement is null)
-        {
-            return true;
-        }
-
-        var settlementRecentlyVisited = HasPartyRecentlyRecruitedFromSettlement(party, currentSettlement);
-        var volunteersAvailable = Recruitment.CollectEligibleVolunteers(party, currentSettlement, settings, partyComposition).Count > 0;
-        var canVisitSettlement = IsSettlementSuitableForVisiting(party, currentSettlement);
-
-        return settlementRecentlyVisited || !volunteersAvailable || !canVisitSettlement;
     }
 
     private bool HasPartyRecentlyRecruitedFromSettlement(MobileParty party, Settlement settlement)
@@ -254,12 +235,12 @@ internal class RecruitmentBehavior : PartyOrderBehaviorBase
         return settings.AllowRecruitment
             && settings.AutoRecruitment
             && party.PartySizeRatio < settings.AutoRecruitmentPercentage
-            && party.Army == null;
+            && party.Army == null && party.MapEvent == null && party.GetNumDaysForFoodToLast() > 3;
     }
 
-    private void StopOrder(PartyAiEntitySettings settings)
+    private void StopOrder(PartyAiEntitySettings settings, bool targetUnavailable = false)
     {
-        settings.ClearOrder();
+        settings.ClearOrder(targetUnavailable);
         string? partyId = settings.Hero?.PartyBelongedTo?.StringId;
         if (string.IsNullOrEmpty(partyId))
         {

@@ -1,6 +1,7 @@
 using Bannerlord.PartyAI.CampaignBehaviors;
 using Bannerlord.PartyAI.Models;
 using Bannerlord.PartyAI.ViewModels.Components;
+using Bannerlord.PartyAI.ViewModels.Dialogs;
 using Bannerlord.PartyAI.ViewModels.Dropdowns;
 using System;
 using System.Collections.Generic;
@@ -60,8 +61,7 @@ public class PartyAIModOptionsVM : ViewModel
         }
     }
 
-    public static bool IsAutoCreatePartyLeaderRosterSelection;
-    public static List<Hero> ChosenPartyLeaders = new();
+    private readonly List<Hero> _chosenPartyLeaders;
 
     private int _hiddenLeadersCount;
     private string _hiddenLeadersHint = string.Empty;
@@ -91,7 +91,7 @@ public class PartyAIModOptionsVM : ViewModel
         AllowTroopConversionForCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAIIraDmoi5}For Caravans"),
             SubModule.PartySettingsManager.AllowTroopConversionForCaravans,
-            new TextObject("{=PAIr7ucbc6X}Allows troop conversion for caravans. At present this setting is necessary to manage caravan troop composition."));
+            new TextObject("{=PAIr7ucbc6X}Allow caravan guards to convert to template troops using trade funds above the reserve."));
         
         AllowTroopConversionForGarrisonsToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAIxcNer6Hm}For Garrisons"),
@@ -107,7 +107,7 @@ public class PartyAIModOptionsVM : ViewModel
         ManageCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI68ZMWYZS}Caravans"),
             SubModule.PartySettingsManager.ManageCaravans,
-            new TextObject("{=PAIlZXTnEd8}Manage caravans for your clan. Caravan settings are saved separately from regular party settings, so you can have heroes with both. In order to manage their troops properly, the mod needs to have troop conversion enabled for caravans."));
+            new TextObject("{=PAIlZXTnEd8}Manage caravan templates and trade routes separately from lord parties. Automatic caravan creation requires this setting."));
         
         ManageKingdomPartiesToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAIeJ3goSqx}Kingdom Parties"),
@@ -122,7 +122,7 @@ public class PartyAIModOptionsVM : ViewModel
         AggressivePatrolsToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI9BPfqnUx}Aggressive Patrols"),
             SubModule.PartySettingsManager.AggressivePatrols,
-            new TextObject("{=PAIFxvrVYlD}If enabled, all AI patrols will attack any parties that come in range if they can catch them. Amends the 'Patrolling around X' AI behavior to include searching for targets--normally they wander aimlessly and don't attack anything. This is applied across the board, so you may not want to enable it until you're in the vassal/kingdom stage so there'll be more bandits."));
+            new TextObject("{=PAIFxvrVYlD}Managed lord parties on patrol may pursue nearby enemies they can catch."));
 
         AutoBattleCommanderToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_BATTLE_COMMANDER}Automatic Battle Commander"),
@@ -147,7 +147,8 @@ public class PartyAIModOptionsVM : ViewModel
         AutoCreateClanCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_CREATE_CARAVANS}Auto Create Clan Caravans"),
             _autoCreationBehavior?.AutoCreateClanCaravans ?? false,
-            new TextObject("{=PAI_AUTO_CREATE_CARAVANS_HINT}Automatically form at most one caravan per day in a safe town until the configured limit is reached, using eligible companions without party roles from the player party or idle clan heroes waiting in safe towns. The best available leader is chosen by trade, scouting, tactics, and riding skill."));
+            new TextObject("{=PAI_AUTO_CREATE_CARAVANS_HINT}Automatically form at most one caravan per day in a safe town until the configured limit is reached, using eligible companions without party roles from the player party or idle clan heroes waiting in safe towns. The best available leader is chosen by trade, scouting, tactics, and riding skill."),
+            UpdateCaravanManagement);
 
         AutoCreateEliteCaravansToggle = new PartyAIOptionToggleVM(
             new TextObject("{=PAI_AUTO_ELITE_CARAVANS}Use Elite Caravans"),
@@ -176,9 +177,9 @@ public class PartyAIModOptionsVM : ViewModel
             _autoCreationBehavior?.AutoCreateClanCaravansMax ?? 1);
         _autoCaravanGoldReserve = _autoCreationBehavior?.AutoCreateClanCaravansGoldReserve ?? 30000;
 
-        ChosenPartyLeaders = _autoCreationBehavior?.AutoCreateClanPartiesRoster?.ToList() ?? new();
+        _chosenPartyLeaders = _autoCreationBehavior?.AutoCreateClanPartiesRoster?.ToList() ?? new();
         LeaderRoster = new MBBindingList<PartyAIPartyLeaderRosterImageVM>();
-        foreach (Hero h in ChosenPartyLeaders)
+        foreach (Hero h in _chosenPartyLeaders)
         {
             if (h is null)
             {
@@ -204,6 +205,14 @@ public class PartyAIModOptionsVM : ViewModel
 
         RefreshValues();
         OnChangeAllowTroopConversion(AllowTroopConversionForGarrisonsToggle.IsSelected);
+        UpdateCaravanManagement(AutoCreateClanCaravansToggle.IsSelected);
+    }
+
+    private void UpdateCaravanManagement(bool enabled)
+    {
+        if (enabled) ManageCaravansToggle.IsSelected = true;
+        ManageCaravansToggle.IsDisabled = enabled;
+        AutoCreateEliteCaravansToggle.IsDisabled = !enabled || _autoCreationBehavior is null;
     }
 
     private void OnChangeAllowTroopConversion(bool enabled)
@@ -297,7 +306,7 @@ public class PartyAIModOptionsVM : ViewModel
 
     [DataSourceProperty] public string TroopsConvertedPerDayAmount => _troopsConvertedPerDay > 0 ? _troopsConvertedPerDay.ToString() : new TextObject("{=PAILiYi3RTj}All").ToString();
 
-    private void EditTroopsConvertedPerDay()
+    public void EditTroopsConvertedPerDay()
     {
         string titleText = new TextObject("{=PAIcd2NB574}Troops Converted Per Day").ToString();
         string detailText = new TextObject("{=PAIEADvfPTN}Enter 0 for unlimited.").ToString();
@@ -343,7 +352,7 @@ public class PartyAIModOptionsVM : ViewModel
         return new Tuple<bool, string>(true, String.Empty);
     }
 
-    private void ChangeHeroRoster()
+    public void ChangeHeroRoster()
     {
         if (Clan.PlayerClan is null)
         {
@@ -360,11 +369,11 @@ public class PartyAIModOptionsVM : ViewModel
             .ToList()
             .ConvertAll(l =>
                 new InquiryElement(
-                    l,
+                    new SelectionItem(l, _chosenPartyLeaders.Contains(l)),
                     l.Name?.ToString() ?? string.Empty,
                     new CharacterImageIdentifier(CharacterCode.CreateFrom(l.CharacterObject))));
 
-        IsAutoCreatePartyLeaderRosterSelection = true;
+        if (list.Count == 0) return;
         MBInformationManager.ShowMultiSelectionInquiry(new MultiSelectionInquiryData(title, string.Empty, list, isExitShown: true, 0, list.Count, GameTexts.FindText("str_done").ToString(), GameTexts.FindText("str_cancel").ToString(), ChangeHeroRosterCallback, null));
     }
 
@@ -375,19 +384,19 @@ public class PartyAIModOptionsVM : ViewModel
             return;
         }
 
-        ChosenPartyLeaders.Clear();
+        _chosenPartyLeaders.Clear();
         LeaderRoster.Clear();
 
         _hiddenLeadersCount = 0;
         _hiddenLeadersHint = string.Empty;
         foreach (InquiryElement item in list)
         {
-            if (item?.Identifier is not Hero h)
+            if (item?.Identifier is not SelectionItem { Value: Hero h })
             {
                 continue;
             }
 
-            ChosenPartyLeaders.Add(h);
+            _chosenPartyLeaders.Add(h);
             LeaderRosterAdd(h);
         }
         LeaderRosterHiddenText = _hiddenLeadersCount > 0 ? "+" + _hiddenLeadersCount.ToString() : string.Empty;
@@ -424,11 +433,6 @@ public class PartyAIModOptionsVM : ViewModel
         SubModule.PartySettingsManager.AutoDelegateBattleCommand = AutoBattleCommanderToggle.IsSelected;
         SubModule.PartySettingsManager.EnhancedBattleAi = EnhancedBattleAiToggle.IsSelected;
         SubModule.PartySettingsManager.AvoidSiegeArtillery = AvoidSiegeArtilleryToggle.IsSelected;
-        if (AutoCreateClanCaravansToggle.IsSelected)
-        {
-            ManageCaravansToggle.IsSelected = true;
-            SubModule.PartySettingsManager.ManageCaravans = true;
-        }
 
         // The behavior is null on an old save where it was never
         // registered; the toggles above still save, this part just
@@ -436,7 +440,7 @@ public class PartyAIModOptionsVM : ViewModel
         _autoCreationBehavior?.UpdateSettings(
             AutoCreateClanPartiesToggle.IsSelected,
             AutoCreateClanPartiesMaxController.SortOptions.SelectedItem?.Max ?? 0,
-            ChosenPartyLeaders.ToList(),
+            _chosenPartyLeaders.ToList(),
             AutoCreateClanCaravansToggle.IsSelected,
             AutoCreateClanCaravansMaxController.SortOptions.SelectedItem?.Max ?? 0,
             _autoCaravanGoldReserve,

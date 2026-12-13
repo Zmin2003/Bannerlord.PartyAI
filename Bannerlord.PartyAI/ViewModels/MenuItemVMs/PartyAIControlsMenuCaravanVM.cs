@@ -1,5 +1,7 @@
-﻿using TaleWorlds.CampaignSystem;
-using Bannerlord.PartyAI.Models;
+using Bannerlord.PartyAI.CampaignBehaviors;
+using Bannerlord.PartyAI.Patches;
+using TaleWorlds.CampaignSystem;
+using TaleWorlds.Core.ViewModelCollection.Information;
 using TaleWorlds.Library;
 using TaleWorlds.Localization;
 
@@ -10,36 +12,34 @@ public class PartyAIControlsMenuCaravanVM : PartyAIControlsMenuPartyVM
     public PartyAIControlsMenuCaravanVM(Hero leader, PartyAIControlsMenuVM menu) : base(leader, menu)
     {
     }
+
+    private int Capital => Party?.MobileParty?.PartyTradeGold ?? 0;
+    private bool LowCapital => Capital <= PartyAITroopRecruiter.CaravanTradeCapitalReserve;
+    private bool UsingAlternateRoute => Settings.FilterSettlements && Party?.MobileParty is { } caravan
+        && !CaravansCampaignBehaviorPatches.HasSafeAlternative(caravan, Settings);
+
     [DataSourceProperty] public override bool IsCaravan => true;
     [DataSourceProperty] public override bool IsLordParty => false;
-    [DataSourceProperty] public override string ActiveOrder => Party?.MobileParty?.PartyTradeGold.ToString() ?? "0";
-    [DataSourceProperty] public override string LeaderName => Party?.Name?.ToString() ?? Leader.Name.ToString();
+    [DataSourceProperty] public override bool StatusNeedsAttention => LowCapital || UsingAlternateRoute;
+    [DataSourceProperty] public override string LeaderName => Party?.Name?.ToString() ?? base.LeaderName;
+    [DataSourceProperty] public override string ActiveOrder => new TextObject(LowCapital
+        ? "{=PAI_TRADE_LOW}Low funds • {GOLD} denars"
+        : UsingAlternateRoute ? "{=PAI_TRADE_ALT}Alternate route • {GOLD} denars"
+        : "{=PAI_TRADE_FUNDS}Trade funds • {GOLD} denars").SetTextVariable("GOLD", Capital).ToString();
+
+    [DataSourceProperty]
+    public override HintViewModel StatusHint
+    {
+        get
+        {
+            var route = new TextObject(!Settings.FilterSettlements
+                ? "{=PAI_ROUTE_ALL}All non-hostile towns outside sieges are eligible."
+                : UsingAlternateRoute ? "{=PAI_ROUTE_ALT}No other listed town is safe. Other safe towns are temporarily allowed."
+                : "{=PAI_ROUTE_LIST}Trading is restricted to safe towns on the list.");
+            return new(new TextObject("{=PAI_TRADE_HINT}{ROUTE} Recruitment and conversion reserve {RESERVE} denars.")
+                .SetTextVariable("ROUTE", route).SetTextVariable("RESERVE", PartyAITroopRecruiter.CaravanTradeCapitalReserve));
+        }
+    }
 
     public override void EditPartyOptions() => SubModule.InformationManager.ShowCaravanOptionsInquiry(Settings, RefreshValues);
-
-    public override void RefreshValues()
-    {
-        base.RefreshValues();
-
-        if (SubModule.PartySettingsManager.AllowTroopConversion
-            || SubModule.PartySettingsManager.AllowCaravanConversion(Leader)
-            || Settings.SettlementAutomation == SettlementAutomationLevel.Full)
-        {
-            EditCompositionHint = new(new TextObject("{=PAIQNUqwt4C}Edit"));
-            ChangeTemplateHint = new(new TextObject("{=PAIXIv9UgAt}Change"));
-            AllowEditComposition = true;
-            AllowEditTemplate = true;
-        }
-        else
-        {
-            EditCompositionHint = new(new TextObject("{=PAIIAZIrPw0}These values are not useful for caravans unless you enable troop conversion in the mod options."));
-            ChangeTemplateHint = new(new TextObject("{=PAIQAHEYKZ2}Templates are not useful for caravans unless you enable troop conversion in the mod options."));
-            AllowEditComposition = false;
-            AllowEditTemplate = false;
-        }
-        OnPropertyChanged("EditCompositionHint");
-        OnPropertyChanged("ChangeTemplateHint");
-        OnPropertyChanged("AllowEditComposition");
-        OnPropertyChanged("AllowEditTemplate");
-    }
 }

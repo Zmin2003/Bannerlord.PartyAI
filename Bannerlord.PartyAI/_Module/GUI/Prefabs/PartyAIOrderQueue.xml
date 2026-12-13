@@ -28,7 +28,7 @@
 							<!-- Clear Queue -->
 							<Widget WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment='Left' UpdateChildrenStates='true'>
 								<Children>
-									<ButtonWidget DoNotPassEventsToChildren='true' WidthSizePolicy='Fixed' HeightSizePolicy='Fixed' SuggestedWidth="225" SuggestedHeight='40' Brush='ButtonBrush2' UpdateChildrenStates='true' Command.Click='ClearQueue'>
+									<ButtonWidget DoNotPassEventsToChildren='true' WidthSizePolicy='Fixed' HeightSizePolicy='Fixed' SuggestedWidth="225" SuggestedHeight='40' Brush='ButtonBrush2' UpdateChildrenStates='true' Command.Click='ClearQueue' IsEnabled="@CanClearQueue">
 										<Children>
 											<TextWidget WidthSizePolicy='CoverChildren' HeightSizePolicy='StretchToParent' HorizontalAlignment="Center" Brush='Kingdom.GeneralButtons.Text' Text='@ClearQueueText' />
 										</Children>
@@ -54,8 +54,8 @@
 				  </Children>
 				</ListPanel>
 
-				<!--List and Scrollbar horizontal list-->
-				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="500" HorizontalAlignment="Center">
+				<ScrollingRichTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" Brush="PartyAI.Menu.SecondaryText" Text="@FallbackText" IsAutoScrolling="false" ScrollOnHoverWidget=".." />
+				<ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="Fixed" SuggestedHeight="410" HorizontalAlignment="Center">
 				  <Children>
 					<!--Clan List Scrollable Panel-->
 					<ScrollablePanel WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" MarginLeft="3" MarginBottom="3" AutoHideScrollBars="true" ClipRect="OrderListClipRect" InnerPanel="OrderListClipRect\OrderList" VerticalScrollbar="..\OrderListScrollbar\Scrollbar">
@@ -89,7 +89,7 @@
 											</Children>
 										</Widget>
 									
-										<TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="500" HorizontalAlignment="Left" VerticalAlignment="Bottom" Brush="PartyAI.Menu.PartyRowText" MarginLeft="10" Text="@OrderType"/>
+										<ScrollingRichTextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="475" IsAutoScrolling="false" ScrollOnHoverWidget=".." HorizontalAlignment="Left" VerticalAlignment="Bottom" Brush="PartyAI.Menu.PartyRowText" MarginLeft="10" Text="@OrderType"/>
 										
 										<!-- Delete Order -->
 										<Widget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="25" SuggestedHeight="25" HorizontalAlignment="Right" MarginTop="5" MarginRight="5" >
